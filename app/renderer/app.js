@@ -1,0 +1,1603 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 PAD Office contributors
+//
+// WordSpace: the main window. It connects the editor, the page view, the ribbon, the File view
+// (backstage), the status bar and the file formats.
+
+import { chooseLanguage, language, loadLanguage, t, plain } from './i18n.js';
+import { el, icon, dialog, message, confirm, prompt, pickColor, popupMenu, toast, okCancel } from './ui.js';
+import { Editor, placeCaret } from './editor.js';
+import { PageView, PAPER_SIZES, defaultHeaderFooter, defaultPage } from './pages.js';
+import { Ribbon, matchesShortcut } from './ribbon.js';
+import { StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
+import { CONTENT_CSS } from './content-css.js';
+import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
+import { parseHtml, writeHtml } from './formats/html.js';
+import { decodeText, hasFormatting, htmlToText, parseText } from './formats/text.js';
+import { printHtml } from './print.js';
+import * as tables from './tables.js';
+import * as images from './images.js';
+import { findAll, findNext, replaceRange, selectRange } from './find.js';
+import {
+  cropDialog, fontDialog, headerFooterOptionsDialog, insertTableDialog, pageSetupDialog, settingsDialog, shapeDialog,
+  styleDialog, styleLabel,
+} from './dialogs.js';
+
+const ws = window.ws;
+const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+const COMMON_FONTS = ['Arial', 'Calibri', 'Cambria', 'Candara', 'Carlito', 'Comic Sans MS', 'Consolas', 'Courier New',
+  'DejaVu Sans', 'DejaVu Serif', 'Georgia', 'Helvetica', 'Liberation Sans', 'Liberation Serif', 'Noto Sans', 'Noto Serif',
+  'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+const TEXT_EXTENSIONS = ['txt', 'md', 'csv', 'log', 'ini', 'json', 'xml', 'css', 'js', 'ts', 'c', 'h', 'cpp', 'hpp', 'cs',
+  'rs', 'py', 'swift', 'php', 'java', 'tex', 'yml', 'yaml', 'sh'];
+
+let info;
+let settings;
+let editor;
+let view;
+let ribbon;
+let commands;
+let styleElement;
+let fonts = COMMON_FONTS;
+const doc = {
+  path: null, name: '', format: 'wsd', styles: new StyleSet(), extras: [], lineEnding: null,
+};
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+
+async function main() {
+  info = await ws.info();
+  settings = await ws.getSettings();
+  await loadLanguage(chooseLanguage(settings.language, info.systemLocale));
+  doc.name = t('Untitled');
+  document.body.dataset.platform = info.platform;
+  ws.setMenuLabels({
+    cut: t('Cut'), copy: t('Copy'), paste: t('Paste'), selectAll: t('Select all'),
+    addToDictionary: t('Add to dictionary'), noSuggestions: t('(No suggestions)'),
+  });
+
+  const editorRoot = el('div', { id: 'editor', class: 'ws-doc', role: 'textbox', 'aria-multiline': 'true' });
+  editor = new Editor(editorRoot);
+  editor.autoList = settings.autoList !== false;
+  editorRoot.spellcheck = settings.spellcheck !== false;
+  view = new PageView(document.getElementById('scroller'), editor);
+  styleElement = el('style', { id: 'document-styles' });
+  document.head.append(styleElement);
+  applyStyles();
+
+  commands = buildCommands();
+  buildRibbon();
+  buildStatusBar();
+  buildBackstage();
+  buildFindBar();
+  connectEvents();
+
+  newDocument();
+  view.setMode('print');
+  setZoom(typeof settings.zoom === 'number' ? settings.zoom : 1);
+  loadFonts();
+
+  for (const p of await ws.ready()) await openPath(p);
+  ws.onOpenPath((p) => openPath(p));
+  ws.onCloseRequested(async () => {
+    if (await maySaveFirst()) ws.confirmClose();
+  });
+  ws.onContextCommand((id) => commands[id]?.run());
+  document.getElementById('app').hidden = false;
+  editor.root.focus();
+}
+
+// The fonts of the system (Local Font Access); the common fonts if that is not available.
+async function loadFonts() {
+  try {
+    if (!window.queryLocalFonts) return;
+    const list = await window.queryLocalFonts();
+    const families = [...new Set(list.map((f) => f.family))].filter(Boolean);
+    if (families.length) {
+      fonts = families.sort((a, b) => a.localeCompare(b));
+      fillFontBox();
+    }
+  } catch {
+    // keep the common fonts
+  }
+}
+
+function applyStyles() {
+  styleElement.textContent = CONTENT_CSS + '\n' + doc.styles.css('#editor');
+}
+
+// ---------------------------------------------------------------------------
+// Commands
+// ---------------------------------------------------------------------------
+
+function cmd(label, iconName, run, extra = {}) {
+  return { label: plain(label), icon: iconName, run, ...extra };
+}
+
+function inTable() {
+  return !!editor.currentCell();
+}
+
+function buildCommands() {
+  const edit = (name) => () => editor.exec(name);
+  const state = (name) => () => editor.queryState(name);
+  const align = (value) => () => editor.setBlockStyle({ 'text-align': value === 'left' ? null : value });
+  const isAlign = (value) => () => {
+    const s = editor.styleAtCursor();
+    if (!s?.block) return value === 'left';
+    const current = getComputedStyle(s.block).textAlign;
+    return current === value || (value === 'left' && (current === 'start' || current === 'left'));
+  };
+  const tableCmd = (fn) => () => {
+    const cell = editor.currentCell();
+    if (!cell) {
+      message(t('Table'), t('Place the cursor in a table first.'));
+      return;
+    }
+    editor.edit(() => fn(cell));
+  };
+  const imageCmd = (fn) => async () => {
+    const img = editor.currentImage();
+    if (!img) {
+      message(t('Picture'), t('Click an image first.'));
+      return;
+    }
+    editor.history.record();
+    await fn(img);
+    editor.changed('command');
+    editor.history.record(true);
+    view.schedule();
+  };
+
+  return {
+    newDoc: cmd(t('New'), 'new', () => newDocumentAsk(), { shortcut: 'Mod+N' }),
+    open: cmd(t('Open...'), 'open', () => openDialog(), { shortcut: 'Mod+O' }),
+    save: cmd(t('Save'), 'save', () => save(false), { shortcut: 'Mod+S' }),
+    saveAs: cmd(t('Save as...'), 'saveas', () => save(true), { shortcut: 'Mod+Shift+S' }),
+    exportPdf: cmd(t('Export as PDF...'), 'pdf', () => exportPdf()),
+    print: cmd(t('Print...'), 'printer', () => printDocument(), { shortcut: 'Mod+P' }),
+    settings: cmd(t('Settings...'), 'settings', () => openSettings()),
+    about: cmd(t('About WordSpace'), 'about', () => about()),
+    quit: cmd(t('Quit'), 'quit', () => window.close()),
+
+    undo: cmd(t('Undo'), 'undo', () => editor.undo(), { shortcut: 'Mod+Z', enabled: () => editor.history.canUndo() }),
+    redo: cmd(t('Redo'), 'redo', () => editor.redo(), { shortcut: 'Mod+Y', enabled: () => editor.history.canRedo() }),
+    cut: cmd(t('Cut'), 'cut', () => { editor.focus(); document.execCommand('cut'); }, { shortcut: 'Mod+X' }),
+    copy: cmd(t('Copy'), 'copy', () => { editor.focus(); document.execCommand('copy'); }, { shortcut: 'Mod+C' }),
+    paste: cmd(t('Paste'), 'paste', () => pasteFromClipboard(), { shortcut: 'Mod+V' }),
+    selectAll: cmd(t('Select all'), 'selectall', () => { editor.focus(); document.execCommand('selectAll'); }, { shortcut: 'Mod+A' }),
+
+    bold: cmd(t('Bold'), 'bold', edit('bold'), { checked: state('bold'), shortcut: 'Mod+B' }),
+    italic: cmd(t('Italic'), 'italic', edit('italic'), { checked: state('italic'), shortcut: 'Mod+I' }),
+    underline: cmd(t('Underline'), 'underline', edit('underline'), { checked: state('underline'), shortcut: 'Mod+U' }),
+    strike: cmd(t('Strikethrough'), 'strike', edit('strikeThrough'), { checked: state('strikeThrough') }),
+    subscript: cmd(t('Subscript'), 'subscript', edit('subscript'), { checked: state('subscript') }),
+    superscript: cmd(t('Superscript'), 'superscript', edit('superscript'), { checked: state('superscript') }),
+    smallCaps: cmd(t('Small caps'), 'smallcaps', () => toggleInline('font-variant', 'small-caps', 'normal'),
+      { checked: () => currentStyle()?.fontVariantCaps === 'small-caps' }),
+    kerning: cmd(t('Kerning'), 'kerning', () => toggleInline('font-kerning', 'none', 'auto', true),
+      { checked: () => currentStyle()?.fontKerning !== 'none' }),
+    spacing: cmd(t('Character spacing...'), 'spacing', () => characterSpacing()),
+    fontDialog: cmd(t('Font...'), 'fontdialog', () => openFontDialog(), { shortcut: 'Mod+D' }),
+    textColor: cmd(t('Text color...'), 'textcolor', () => chooseTextColor()),
+    highlight: cmd(t('Highlight'), 'highlight', () => chooseHighlight()),
+
+    alignLeft: cmd(t('Align left'), 'alignleft', align('left'), { checked: isAlign('left'), shortcut: 'Mod+L' }),
+    alignCenter: cmd(t('Center'), 'aligncenter', align('center'), { checked: isAlign('center'), shortcut: 'Mod+E' }),
+    alignRight: cmd(t('Align right'), 'alignright', align('right'), { checked: isAlign('right'), shortcut: 'Mod+R' }),
+    alignJustify: cmd(t('Justify'), 'alignjustify', align('justify'), { checked: isAlign('justify'), shortcut: 'Mod+J' }),
+    bullets: cmd(t('Bulleted list'), 'bullets', edit('insertUnorderedList'), { checked: state('insertUnorderedList') }),
+    numbers: cmd(t('Numbered list'), 'numbers', edit('insertOrderedList'), { checked: state('insertOrderedList') }),
+    indentMore: cmd(t('Increase indent'), 'indentmore', () => editor.indent(1)),
+    indentLess: cmd(t('Decrease indent'), 'indentless', () => editor.indent(-1)),
+
+    viewRead: cmd(t('Read'), 'read', () => setView('read'), { checked: () => view.mode === 'read' }),
+    viewPrint: cmd(t('Print layout'), 'print', () => setView('print'), { checked: () => view.mode === 'print' }),
+    viewWeb: cmd(t('Web layout'), 'web', () => setView('web'), { checked: () => view.mode === 'web' }),
+    viewOutline: cmd(t('Outline view'), 'outline', () => setView('outline'), { checked: () => view.mode === 'outline' }),
+    zoomIn: cmd(t('Zoom in'), 'zoomin', () => stepZoom(1), { shortcut: 'Mod+Plus' }),
+    zoomOut: cmd(t('Zoom out'), 'zoomout', () => stepZoom(-1), { shortcut: 'Mod+Minus' }),
+    zoomReset: cmd(t('100 %'), 'zoom', () => setZoom(1)),
+    fitWidth: cmd(t('Page width'), 'fitwidth', () => fitWidth()),
+    find: cmd(t('Find'), 'find', () => showFind(false), { shortcut: 'Mod+F' }),
+    replace: cmd(t('Replace'), 'find', () => showFind(true), { shortcut: 'Mod+H' }),
+
+    pageBreak: cmd(t('Page break'), 'pagebreak', () => editor.insertPageBreak(), { shortcut: 'Mod+Enter' }),
+    table: cmd(t('Insert table...'), 'table', () => insertTable()),
+    image: cmd(t('Insert image...'), 'image', () => insertImage()),
+    shape: cmd(t('Shape...'), 'shape', () => insertShape()),
+    link: cmd(t('Link...'), 'web', () => insertLink(), { shortcut: 'Mod+K' }),
+    header: cmd(t('Header'), 'header', () => editHeaderFooter('header')),
+    footer: cmd(t('Footer'), 'footer', () => editHeaderFooter('footer')),
+    pageNumber: cmd(t('Page number'), 'pagenumber', () => pageNumberMenu()),
+    hfOptions: cmd(t('Options...'), 'settings', () => headerFooterOptions()),
+    toc: cmd(t('Table of contents'), 'toc', () => insertToc()),
+
+    pageSetup: cmd(t('Page setup...'), 'pagesetup', () => pageSetup()),
+    portrait: cmd(t('Portrait'), 'portrait', () => setOrientation('portrait'), { checked: () => view.page.orientation === 'portrait' }),
+    landscape: cmd(t('Landscape'), 'landscape', () => setOrientation('landscape'), { checked: () => view.page.orientation === 'landscape' }),
+
+    rowAbove: cmd(t('Row above'), 'rowabove', tableCmd((c) => tables.insertRow(c, false))),
+    rowBelow: cmd(t('Row below'), 'rowbelow', tableCmd((c) => {
+      const next = tables.insertRow(c, true);
+      if (next) placeCaret(next, true);
+    })),
+    columnLeft: cmd(t('Column left'), 'colleft', tableCmd((c) => tables.insertColumn(c, false))),
+    columnRight: cmd(t('Column right'), 'colright', tableCmd((c) => tables.insertColumn(c, true))),
+    deleteRow: cmd(t('Delete row'), 'deleterow', tableCmd((c) => tables.deleteRow(c))),
+    deleteColumn: cmd(t('Delete column'), 'deletecol', tableCmd((c) => tables.deleteColumn(c))),
+    merge: cmd(t('Merge cells'), 'merge', () => mergeCells()),
+    split: cmd(t('Split cell'), 'split', tableCmd((c) => tables.splitCell(c))),
+    columnWidth: cmd(t('Column width...'), 'colwidth', () => columnWidth()),
+    rowHeight: cmd(t('Row height...'), 'rowheight', () => rowHeight()),
+    cellColor: cmd(t('Cell color...'), 'cellcolor', () => cellColor()),
+    borderColor: cmd(t('Border color...'), 'bordercolor', () => borderColor()),
+    borderWidth: cmd(t('Border width...'), 'borderwidth', () => borderWidth()),
+    alignTop: cmd(t('Align top'), 'valigntop', tableCmd((c) => tables.setCellStyle(selectedCells(c), { 'vertical-align': 'top' }))),
+    alignMiddle: cmd(t('Align center vertically'), 'valignmiddle', tableCmd((c) => tables.setCellStyle(selectedCells(c), { 'vertical-align': 'middle' }))),
+    alignBottom: cmd(t('Align bottom'), 'valignbottom', tableCmd((c) => tables.setCellStyle(selectedCells(c), { 'vertical-align': 'bottom' }))),
+    repeatHeader: cmd(t('Repeat header rows'), 'headerrow', tableCmd((c) => tables.toggleHeaderRows(c)), {
+      tip: t('Repeats the rows from the top of the table to the row of the cursor at the top of every page'),
+      checked: () => !!editor.currentCell()?.closest('table')?.tHead,
+    }),
+    exportTable: cmd(t('Export table...'), 'exporttable', () => exportTable()),
+
+    rotateLeft: cmd(t('Rotate left'), 'rotateleft', imageCmd((img) => images.rotate(img, false))),
+    rotateRight: cmd(t('Rotate right'), 'rotateright', imageCmd((img) => images.rotate(img, true))),
+    flipH: cmd(t('Flip horizontally'), 'fliph', imageCmd((img) => images.flip(img, true))),
+    flipV: cmd(t('Flip vertically'), 'flipv', imageCmd((img) => images.flip(img, false))),
+    crop: cmd(t('Crop image...'), 'crop', imageCmd(async (img) => {
+      const result = await cropDialog();
+      if (result) await images.crop(img, result);
+    })),
+    imageSize: cmd(t('Size...'), 'pagesize', imageCmd(async (img) => {
+      const cm = await prompt(t('Picture size'), t('Width in centimetres:'), (img.width / (96 / 2.54)).toFixed(2),
+        { type: 'number', min: 0.1, max: 100, step: 0.1 });
+      if (cm) {
+        img.setAttribute('width', String(Math.round(cm * 96 / 2.54)));
+        img.removeAttribute('height');
+      }
+    })),
+
+    readAloud: cmd(t('Read aloud'), 'readaloud', () => readAloud(), {
+      tip: t('Reads the selected text, or the text from the cursor on, aloud'), shortcut: 'Mod+Alt+Space',
+      checked: () => speechSynthesis.speaking,
+    }),
+    spelling: cmd(t('Spelling and grammar'), 'spelling', () => toggleSpelling(), {
+      tip: t('Marks spelling (red) and grammar (blue) issues while you type'), checked: () => editor.root.spellcheck,
+    }),
+    wordCount: cmd(t('Word count'), 'properties', () => wordCount()),
+  };
+}
+
+function currentStyle() {
+  return editor.styleAtCursor()?.style || null;
+}
+
+function toggleInline(property, on, off, inverted = false) {
+  const style = currentStyle();
+  const value = style?.getPropertyValue(property);
+  const active = inverted ? value !== on : value === on || (property === 'font-variant' && style?.fontVariantCaps === on);
+  editor.setInlineStyle(property, inverted ? (active ? on : off) : (active ? off : on));
+}
+
+// ---------------------------------------------------------------------------
+// Ribbon
+// ---------------------------------------------------------------------------
+
+let fontBox;
+let sizeBox;
+let lineSpacingBox;
+let styleGallery;
+let spaceBeforeBox;
+let spaceAfterBox;
+
+function buildRibbon() {
+  ribbon = new Ribbon(document.getElementById('ribbon'), commands);
+  const fileButton = el('button', {
+    type: 'button', class: 'ribbon-tab file-tab', onclick: () => showBackstage(true),
+  }, t('File'));
+  ribbon.tabRow.firstChild.append(fileButton);
+
+  fontBox = el('select', { class: 'rb-font', title: t('Font'), onchange: () => {
+    editor.setInlineStyle('font-family', fontBox.value ? quoteFamily(fontBox.value) : '');
+    editor.focus();
+  } });
+  sizeBox = el('input', { class: 'rb-size', title: t('Size'), list: 'font-sizes', type: 'text', inputmode: 'decimal',
+    onchange: () => {
+      const n = parseFloat(sizeBox.value.replace(',', '.'));
+      if (Number.isFinite(n) && n >= 1 && n <= 1638) editor.setInlineStyle('font-size', `${n}pt`);
+      editor.focus();
+    },
+    onkeydown: (e) => { if (e.key === 'Enter') sizeBox.dispatchEvent(new Event('change')); } });
+  const sizes = el('datalist', { id: 'font-sizes' }, [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48, 72].map((s) => el('option', { value: s })));
+  document.body.append(sizes);
+  fillFontBox();
+  lineSpacingBox = el('select', { class: 'rb-linespacing', title: t('Line spacing'), onchange: () => {
+    const pct = Number(lineSpacingBox.value);
+    editor.setBlockStyle({ 'line-height': String(Math.round(pct * SINGLE_LINE) / 100) });
+    editor.focus();
+  } }, [100, 115, 150, 200, 250, 300].map((p) => el('option', { value: p }, `${p} %`)));
+  const lineSpacingIcon = el('span', { class: 'rb-inline-icon', title: t('Line spacing') }, icon('linespacing', 16));
+
+  const multiLevel = {
+    menu: () => [
+      ['ml-legal', '1. / 1.1. / 1.1.1.'], ['ml-outline', '1. / a. / i.'], ['ml-classic', 'I. / A. / 1. / a. / i.'], ['ml-bullets', '• / ◦ / ▪'],
+    ].map(([cls, label]) => ({ label, run: () => setMultiLevel(cls) })),
+    icon: 'multilevel', label: t('Multilevel list'), large: false,
+  };
+
+  styleGallery = el('div', { class: 'style-gallery' });
+  fillStyleGallery();
+  const moreStyles = el('button', { type: 'button', class: 'rb-button rb-small', title: t('More styles'),
+    onmousedown: (e) => e.preventDefault(), onclick: () => popupMenu(moreStyles, styleMenu()) }, icon('chevrondown', 16));
+
+  ribbon.addTab('home', t('Home'), [
+    { label: t('Undo'), items: [{ rows: [['undo'], ['redo']] }] },
+    { label: t('Clipboard'), items: ['paste', { small: ['cut', 'copy', 'selectAll'] }] },
+    { label: t('Font'), items: [{ rows: [[fontBox, sizeBox, 'spacing', 'fontDialog'],
+      ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'smallCaps', 'kerning', 'textColor', 'highlight']] }] },
+    { label: t('Paragraph'), items: [{ rows: [['bullets', 'numbers', ribbon.item(multiLevel), 'indentLess', 'indentMore', lineSpacingIcon, lineSpacingBox],
+      ['alignLeft', 'alignCenter', 'alignRight', 'alignJustify']] }] },
+    { label: t('Styles'), items: [styleGallery, moreStyles] },
+    { label: t('Edit'), items: [{ small: ['find', 'replace'] }] },
+  ]);
+
+  ribbon.addTab('insert', t('Insert'), [
+    { label: t('Pages'), items: ['pageBreak'] },
+    { label: t('Tables'), items: ['table'] },
+    { label: t('Illustrations'), items: ['image', 'shape'] },
+    { label: t('Links'), items: ['link'] },
+    { label: t('Header and footer'), items: ['header', 'footer', 'pageNumber', { small: ['hfOptions'] }] },
+  ]);
+
+  ribbon.addTab('references', t('References'), [
+    { label: t('Table of contents'), items: ['toc'] },
+  ]);
+
+  spaceBeforeBox = el('input', { type: 'number', class: 'rb-spacing', min: 0, max: 500, step: 1, title: t('Space before'),
+    onchange: () => editor.setBlockStyle({ 'margin-top': `${Number(spaceBeforeBox.value) || 0}pt` }) });
+  spaceAfterBox = el('input', { type: 'number', class: 'rb-spacing', min: 0, max: 500, step: 1, title: t('Space after'),
+    onchange: () => editor.setBlockStyle({ 'margin-bottom': `${Number(spaceAfterBox.value) || 0}pt` }) });
+  const marginPresets = [
+    [t('Margins: Normal'), { left: 25, top: 25, right: 25, bottom: 20 }],
+    [t('Margins: Narrow'), { left: 12.7, top: 12.7, right: 12.7, bottom: 12.7 }],
+    [t('Margins: Medium'), { left: 19.1, top: 25.4, right: 19.1, bottom: 25.4 }],
+    [t('Margins: Wide'), { left: 50.8, top: 25.4, right: 50.8, bottom: 25.4 }],
+  ];
+  ribbon.addTab('layout', t('Layout'), [
+    { label: t('Page setup'), items: [
+      { menu: () => [...marginPresets.map(([label, margins]) => ({ label, run: () => setPage({ margins }) })),
+        { separator: true }, { label: t('Margins: Custom...'), run: () => pageSetup() }], icon: 'margins', label: t('Margins') },
+      { menu: () => [
+        { label: t('Portrait'), icon: 'portrait', checked: view.page.orientation === 'portrait', run: () => setOrientation('portrait') },
+        { label: t('Landscape'), icon: 'landscape', checked: view.page.orientation === 'landscape', run: () => setOrientation('landscape') },
+      ], icon: 'portrait', label: t('Orientation') },
+      { menu: () => [...Object.keys(PAPER_SIZES).map((k) => ({
+        label: k === 'Letter' ? t('US Letter') : k === 'Legal' ? 'US Legal' : t(`DIN ${k}`), checked: view.page.size === k,
+        run: () => setPage({ size: k }),
+      })), { separator: true }, { label: t('Custom...'), run: () => pageSetup() }], icon: 'pagesize', label: t('Size') },
+      'pageSetup',
+    ] },
+    { label: t('Paragraph'), items: [{ rows: [
+      [el('span', { class: 'rb-inline-icon', title: t('Space before') }, icon('spacebefore', 16)), spaceBeforeBox, el('span', { class: 'rb-unit' }, 'pt')],
+      [el('span', { class: 'rb-inline-icon', title: t('Space after') }, icon('spaceafter', 16)), spaceAfterBox, el('span', { class: 'rb-unit' }, 'pt')],
+    ] }] },
+  ]);
+
+  ribbon.addTab('review', t('Review'), [
+    { label: t('Proofing'), items: ['spelling', 'wordCount'] },
+    { label: t('Speech'), items: ['readAloud'] },
+  ]);
+
+  ribbon.addTab('view', t('View'), [
+    { label: t('Views'), items: ['viewRead', 'viewPrint', 'viewWeb', 'viewOutline'] },
+    { label: t('Zoom'), items: ['zoomReset', { small: ['zoomIn', 'zoomOut', 'fitWidth'] }] },
+  ]);
+
+  ribbon.addTab('table', t('Table'), [
+    { label: t('Rows and columns'), items: ['rowAbove', { small: ['rowBelow', 'columnLeft', 'columnRight'] }, { small: ['deleteRow', 'deleteColumn'] }] },
+    { label: t('Merge'), items: [{ small: ['merge', 'split'] }] },
+    { label: t('Cell size'), items: [{ small: ['columnWidth', 'rowHeight'] }] },
+    { label: t('Borders and shading'), items: [{ small: ['cellColor', 'borderColor', 'borderWidth'] }] },
+    { label: t('Alignment'), items: [{ small: ['alignTop', 'alignMiddle', 'alignBottom'] }, 'repeatHeader'] },
+    { label: t('Data'), items: ['exportTable'] },
+  ], { contextual: true });
+
+  ribbon.addTab('picture', t('Picture'), [
+    { label: t('Arrange'), items: [
+      { menu: () => [
+        ['inline', t('In line with text'), 'wrapinline'], ['left', t('Left, text on the right'), 'wrapleft'],
+        ['right', t('Right, text on the left'), 'wrapright'],
+      ].map(([mode, label, iconName]) => ({
+        label, icon: iconName, checked: (editor.currentImage()?.dataset.wrap || 'inline') === mode, run: () => setImageWrap(mode),
+      })), icon: 'wrap', label: t('Wrap text') },
+      { small: ['rotateLeft', 'rotateRight'] }, { small: ['flipH', 'flipV'] }] },
+    { label: t('Picture size'), items: ['crop', 'imageSize'] },
+  ], { contextual: true });
+
+  for (const id of ['save', 'undo', 'redo']) ribbon.addQuick(id);
+  ribbon.addCollapseButton();
+  ribbon.select('home');
+}
+
+function fillFontBox() {
+  if (!fontBox) return;
+  const current = fontBox.value;
+  fontBox.replaceChildren(...fonts.map((f) => el('option', { value: f, style: { fontFamily: quoteFamily(f) } }, f)));
+  if (current) fontBox.value = current;
+}
+
+function fillStyleGallery() {
+  styleGallery.replaceChildren();
+  const shown = doc.styles.styles.filter((s) => s.headingLevel <= 3 || !isBuiltIn(s.id)).slice(0, 8);
+  for (const style of shown) {
+    const sample = el('span', { class: 'style-sample', style: {
+      fontFamily: style.family ? quoteFamily(style.family) : '', fontWeight: style.bold ? 'bold' : 'normal',
+      fontStyle: style.italic ? 'italic' : 'normal', color: style.color || '',
+      fontSize: `${Math.min(15, Math.max(9, style.size * 0.75))}pt`,
+    } }, 'AaBbCc');
+    const button = el('button', {
+      type: 'button', class: 'style-button', title: styleLabel(style),
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => {
+        editor.applyParagraphStyle(style);
+        syncRibbon();
+      },
+    }, sample, el('span', { class: 'style-name' }, styleLabel(style)));
+    button.dataset.style = style.id;
+    styleGallery.append(button);
+  }
+}
+
+function styleMenu() {
+  const items = doc.styles.styles.map((style) => ({
+    label: styleLabel(style), run: () => editor.applyParagraphStyle(style),
+    style: { fontWeight: style.bold ? 'bold' : 'normal', fontStyle: style.italic ? 'italic' : 'normal' },
+  }));
+  items.push({ separator: true });
+  items.push({ label: t('Create a style from the selection...'), run: () => newStyleFromSelection() });
+  items.push({ label: t('Modify style...'), run: () => modifyStyle() });
+  const current = doc.styles.styleOf(editor.styleAtCursor()?.block);
+  items.push({ label: t('Delete style'), enabled: current && !isBuiltIn(current.id), run: () => deleteStyle(current) });
+  return items;
+}
+
+async function newStyleFromSelection() {
+  const block = editor.styleAtCursor()?.block;
+  const cs = block ? getComputedStyle(block) : null;
+  const base = doc.styles.styleOf(block);
+  const style = {
+    ...base, id: doc.styles.newId(), name: t('Style %1', doc.styles.styles.length - 6), headingLevel: 0, next: 'normal',
+  };
+  if (cs) {
+    style.size = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2;
+    style.bold = Number(cs.fontWeight) >= 600;
+    style.italic = cs.fontStyle === 'italic';
+    style.align = ['center', 'right', 'justify'].includes(cs.textAlign) ? cs.textAlign : 'left';
+  }
+  const result = await styleDialog(style, doc.styles, true, fonts);
+  if (!result) return;
+  doc.styles.set(result);
+  stylesChanged();
+  editor.applyParagraphStyle(result);
+}
+
+async function modifyStyle() {
+  const style = doc.styles.styleOf(editor.styleAtCursor()?.block);
+  const result = await styleDialog(style, doc.styles, false, fonts);
+  if (!result) return;
+  editor.history.record();
+  doc.styles.set(result);
+  stylesChanged();
+  markModified();
+}
+
+async function deleteStyle(style) {
+  if (!await confirm(t('Delete style'), t('Delete the style "%1"? Its paragraphs get the style "Normal".', styleLabel(style)))) return;
+  editor.edit(() => {
+    for (const p of editor.root.querySelectorAll(`[data-style="${CSS.escape(style.id)}"]`)) delete p.dataset.style;
+  });
+  doc.styles.remove(style.id);
+  stylesChanged();
+}
+
+function stylesChanged() {
+  applyStyles();
+  fillStyleGallery();
+  view.schedule();
+  markModified();
+}
+
+function setMultiLevel(cls) {
+  editor.edit(() => {
+    let list = editor.styleAtCursor()?.element?.closest('ol, ul');
+    const ordered = cls !== 'ml-bullets';
+    if (!list) {
+      document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList');
+      list = editor.styleAtCursor()?.element?.closest('ol, ul');
+    }
+    if (!list) return;
+    while (list.parentElement?.closest('ol, ul') && editor.root.contains(list.parentElement.closest('ol, ul'))) {
+      list = list.parentElement.closest('ol, ul');
+    }
+    if ((list.nodeName === 'OL') !== ordered) {
+      const replacement = document.createElement(ordered ? 'ol' : 'ul');
+      while (list.firstChild) replacement.append(list.firstChild);
+      list.replaceWith(replacement);
+      list = replacement;
+    }
+    list.classList.remove('ml-legal', 'ml-outline', 'ml-classic', 'ml-bullets');
+    list.classList.add(cls);
+    list.style.removeProperty('list-style-type');
+  });
+}
+
+// Mirrors the format at the cursor into the ribbon.
+function syncRibbon() {
+  ribbon.update();
+  const info2 = editor.styleAtCursor();
+  if (!info2) return;
+  const cs = info2.style;
+  if (document.activeElement !== fontBox) {
+    const family = cs.fontFamily.split(',')[0].replace(/["']/g, '').trim();
+    if (family && ![...fontBox.options].some((o) => o.value === family)) fontBox.append(el('option', { value: family }, family));
+    fontBox.value = family;
+  }
+  if (document.activeElement !== sizeBox) sizeBox.value = String(Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2);
+  const block = info2.block;
+  if (block) {
+    const bs = getComputedStyle(block);
+    const lh = parseFloat(bs.lineHeight) / parseFloat(bs.fontSize) / SINGLE_LINE * 100;
+    const nearest = [100, 115, 150, 200, 250, 300].reduce((a, b) => (Math.abs(b - lh) < Math.abs(a - lh) ? b : a));
+    if (document.activeElement !== lineSpacingBox) lineSpacingBox.value = String(nearest);
+    if (document.activeElement !== spaceBeforeBox) spaceBeforeBox.value = String(Math.round(parseFloat(bs.marginTop) * 0.75));
+    if (document.activeElement !== spaceAfterBox) spaceAfterBox.value = String(Math.round(parseFloat(bs.marginBottom) * 0.75));
+    const style = doc.styles.styleOf(block);
+    for (const b of styleGallery.children) b.classList.toggle('checked', b.dataset.style === style?.id);
+  }
+  ribbon.showContextual('table', inTable());
+  ribbon.showContextual('picture', !!editor.currentImage());
+  updateContextMenu();
+}
+
+function updateContextMenu() {
+  const items = [];
+  if (inTable()) {
+    for (const id of ['rowAbove', 'rowBelow', 'columnLeft', 'columnRight', 'deleteRow', 'deleteColumn', 'merge', 'split']) {
+      items.push({ id, label: commands[id].label });
+    }
+  }
+  ws.setContextExtra(items);
+}
+
+// ---------------------------------------------------------------------------
+// Status bar, views and zoom
+// ---------------------------------------------------------------------------
+
+let pageLabel;
+let wordsLabel;
+let zoomSlider;
+let zoomLabel;
+
+function buildStatusBar() {
+  const bar = document.getElementById('statusbar');
+  pageLabel = el('span', { class: 'sb-item' });
+  wordsLabel = el('button', { type: 'button', class: 'sb-item sb-link', onclick: () => wordCount() });
+  const viewButtons = el('div', { class: 'sb-views' }, ['viewRead', 'viewPrint', 'viewWeb', 'viewOutline'].map((id) => {
+    const c = commands[id];
+    const b = el('button', { type: 'button', class: 'sb-button', title: c.label, onclick: () => { c.run(); syncRibbon(); } }, icon(c.icon, 16));
+    b.dataset.view = id;
+    return b;
+  }));
+  zoomSlider = el('input', { type: 'range', min: 10, max: 500, step: 1, class: 'sb-zoom', title: t('Zoom'),
+    oninput: () => setZoom(Number(zoomSlider.value) / 100) });
+  zoomLabel = el('button', { type: 'button', class: 'sb-item sb-link', onclick: async () => {
+    const z = await prompt(t('Zoom'), t('Zoom') + ' (%)', Math.round(view.zoom * 100), { type: 'number', min: 10, max: 500 });
+    if (z) setZoom(z / 100);
+  } });
+  bar.append(pageLabel, wordsLabel, el('div', { class: 'sb-spacer' }), viewButtons,
+    el('button', { type: 'button', class: 'sb-button', title: t('Zoom out'), onclick: () => stepZoom(-1) }, icon('zoomout', 16)),
+    zoomSlider,
+    el('button', { type: 'button', class: 'sb-button', title: t('Zoom in'), onclick: () => stepZoom(1) }, icon('zoomin', 16)),
+    zoomLabel);
+}
+
+let statusTimer = 0;
+function updateStatus() {
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    const words = countWords(editor.plainText());
+    wordsLabel.textContent = t('Words: %1', words.toLocaleString(language()));
+    updatePageLabel();
+  }, 200);
+}
+
+function updatePageLabel() {
+  const r = editor.range() || editor.lastRange;
+  const page = editor.hasFocusInside() && r ? view.pageOf(r.startContainer) : view.visiblePage();
+  pageLabel.textContent = view.printLayout ? t('Page %1 of %2', page + 1, view.pageCount) : '';
+}
+
+export function countWords(text) {
+  const m = text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu);
+  return m ? m.length : 0;
+}
+
+function setView(mode) {
+  view.setMode(mode);
+  document.getElementById('outline-pane').hidden = mode !== 'outline';
+  if (mode === 'outline') buildOutline();
+  for (const b of document.querySelectorAll('.sb-views button')) {
+    b.classList.toggle('checked', b.dataset.view === `view${mode[0].toUpperCase()}${mode.slice(1)}`);
+  }
+  ribbon.update();
+  updateStatus();
+}
+
+function setZoom(zoom) {
+  const z = Math.min(5, Math.max(0.1, zoom));
+  view.setZoom(z);
+  zoomSlider.value = String(Math.round(z * 100));
+  zoomLabel.textContent = `${Math.round(z * 100)} %`;
+  clearTimeout(setZoom.timer);
+  setZoom.timer = setTimeout(() => ws.setSettings({ zoom: z }), 500);
+}
+
+function stepZoom(direction) {
+  const z = view.zoom;
+  const next = direction > 0 ? ZOOM_STEPS.find((s) => s > z + 0.001) : [...ZOOM_STEPS].reverse().find((s) => s < z - 0.001);
+  if (next) setZoom(next);
+}
+
+function fitWidth() {
+  const g = view.geometry();
+  setZoom((view.scroller.clientWidth - 48) / g.W);
+}
+
+function buildOutline() {
+  const pane = document.getElementById('outline-pane');
+  const headings = [...editor.root.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+  pane.replaceChildren(el('div', { class: 'pane-title' }, t('Outline view')));
+  if (!headings.length) {
+    pane.append(el('div', { class: 'pane-empty' }, t('The document has no headings. Apply a heading style first.')));
+    return;
+  }
+  for (const h of headings) {
+    const level = Number(h.nodeName[1]);
+    pane.append(el('button', {
+      type: 'button', class: 'outline-item', style: { paddingLeft: `${8 + (level - 1) * 14}px` },
+      onclick: () => {
+        h.scrollIntoView({ block: 'start' });
+        placeCaret(h, true);
+      },
+    }, h.textContent.trim() || t('(empty heading)')));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+function connectEvents() {
+  editor.addEventListener('change', () => {
+    view.schedule();
+    markModified();
+    updateStatus();
+    if (view.mode === 'outline') scheduleOutline();
+  });
+  editor.addEventListener('selection', () => {
+    syncRibbon();
+    updatePageLabel();
+  });
+  editor.addEventListener('history', () => ribbon.update());
+  editor.addEventListener('autolist', () => toast(t('List created automatically. Ctrl+Z keeps the typed text.')));
+  editor.addEventListener('table-command', (e) => commands[e.detail]?.run());
+  view.addEventListener('layout', () => updatePageLabel());
+  view.addEventListener('scroll', () => {
+    if (!editor.hasFocusInside()) updatePageLabel();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!document.getElementById('dialog-layer').hidden) return;
+    if (e.key === 'Escape' && !document.getElementById('backstage').hidden) {
+      showBackstage(false);
+      return;
+    }
+    for (const c of Object.values(commands)) {
+      if (c.shortcut && matchesShortcut(e, c.shortcut)) {
+        // the editor handles undo, redo and the clipboard itself
+        if (['Mod+Z', 'Mod+Y', 'Mod+C', 'Mod+X', 'Mod+V', 'Mod+A'].includes(c.shortcut) && editor.hasFocusInside()) return;
+        if (c.shortcut === 'Mod+Enter') return;  // page break: the editor
+        e.preventDefault();
+        c.run();
+        syncRibbon();
+        return;
+      }
+    }
+    if (e.key === 'F7') {
+      e.preventDefault();
+      commands.spelling.run();
+    }
+  });
+
+  document.getElementById('scroller').addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    stepZoom(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+
+  // Clicking beside the text (on the sheet) puts the cursor into the text.
+  document.getElementById('scroller').addEventListener('mousedown', (e) => {
+    if (e.target.closest('#editor') || e.target.closest('.sheet-header, .sheet-footer')) return;
+    if (e.button !== 0 || view.mode === 'read') return;
+    e.preventDefault();
+    const r = document.caretRangeFromPoint(Math.min(Math.max(e.clientX, editor.root.getBoundingClientRect().left + 2),
+      editor.root.getBoundingClientRect().right - 2), e.clientY);
+    editor.root.focus({ preventScroll: true });
+    if (r && editor.root.contains(r.startContainer)) {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  });
+
+  // Headers and footers are edited directly on the sheet (double click).
+  document.getElementById('scroller').addEventListener('dblclick', (e) => {
+    const part = e.target.closest('.sheet-header, .sheet-footer');
+    if (part) startHeaderFooterEditing(part);
+  });
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => ribbon.update());
+}
+
+let outlineTimer = 0;
+function scheduleOutline() {
+  clearTimeout(outlineTimer);
+  outlineTimer = setTimeout(buildOutline, 500);
+}
+
+// ---------------------------------------------------------------------------
+// Formatting commands
+// ---------------------------------------------------------------------------
+
+async function chooseTextColor() {
+  const style = currentStyle();
+  const color = await pickColor(t('Text color'), rgbToHex(style?.color) || '#000000');
+  if (color) editor.setInlineStyle('color', color);
+}
+
+async function chooseHighlight() {
+  const items = [['#ffff00', 'Gelb'], ['#00ff00', 'Grün'], ['#00ffff', 'Türkis'], ['#ff00ff', 'Pink'], ['#ffc000', 'Orange']]
+    .map(([color]) => ({
+      label: ' ', style: { background: color, display: 'inline-block', width: '60px' },
+      run: () => editor.setInlineStyle('background-color', color),
+    }));
+  items.push({ label: t('None'), run: () => editor.setInlineStyle('background-color', 'transparent') });
+  const anchor = document.querySelector('.rb-button[aria-label="' + CSS.escape(commands.highlight.label) + '"]') || document.body;
+  popupMenu(anchor, items);
+}
+
+function rgbToHex(value) {
+  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value || '');
+  return m ? '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('') : null;
+}
+
+async function characterSpacing() {
+  const style = currentStyle();
+  const current = style ? Math.round(100 + (parseFloat(style.letterSpacing) || 0) / parseFloat(style.fontSize) * 100) : 100;
+  const value = await prompt(t('Character spacing'), t('Spacing in percent:'), current, { type: 'number', min: 50, max: 300 });
+  if (value !== null) editor.setInlineStyle('letter-spacing', `${(value - 100) / 100}em`);
+}
+
+async function openFontDialog() {
+  const cs = currentStyle();
+  if (!cs) return;
+  const line = cs.textDecorationLine || '';
+  const current = {
+    family: cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(),
+    size: Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2,
+    bold: Number(cs.fontWeight) >= 600, italic: cs.fontStyle === 'italic',
+    underline: line.includes('underline') ? (cs.textDecorationStyle || 'solid') : 'none',
+    underlineColor: rgbToHex(cs.textDecorationColor), color: rgbToHex(cs.color),
+    strike: line.includes('line-through'), overline: line.includes('overline'),
+    caps: cs.fontVariantCaps === 'small-caps' ? 'small-caps' : (cs.textTransform !== 'none' ? cs.textTransform : 'none'),
+    position: cs.verticalAlign === 'super' || cs.verticalAlign === 'sub' ? cs.verticalAlign : 'baseline',
+    spacing: Math.round((parseFloat(cs.letterSpacing) || 0) / parseFloat(cs.fontSize) * 100),
+    scale: parseFloat(cs.fontStretch) || 100, kerning: cs.fontKerning !== 'none',
+  };
+  const r = await fontDialog(current, fonts);
+  if (!r) return;
+  // One undo step for all properties: apply them inside one edit.
+  const props = {
+    'font-family': r.family ? quoteFamily(r.family) : '', 'font-size': `${r.size}pt`,
+    'font-weight': r.bold ? 'bold' : 'normal', 'font-style': r.italic ? 'italic' : 'normal',
+    'text-decoration-line': [r.underline !== 'none' ? 'underline' : '', r.strike ? 'line-through' : '', r.overline ? 'overline' : ''].filter(Boolean).join(' ') || 'none',
+    'text-decoration-style': r.underline !== 'none' ? r.underline : '',
+    'text-decoration-color': r.underline !== 'none' ? r.underlineColor : '',
+    color: r.color, 'font-variant': r.caps === 'small-caps' ? 'small-caps' : 'normal',
+    'text-transform': ['uppercase', 'lowercase', 'capitalize'].includes(r.caps) ? r.caps : 'none',
+    'vertical-align': r.position, 'letter-spacing': r.spacing ? `${r.spacing / 100}em` : 'normal',
+    'font-stretch': `${r.scale}%`, 'font-kerning': r.kerning ? 'auto' : 'none',
+  };
+  for (const [p, v] of Object.entries(props)) {
+    if (v !== '' && v !== current[p]) editor.setInlineStyle(p, v);
+  }
+}
+
+async function pasteFromClipboard() {
+  editor.focus();
+  // The clipboard of the system: Electron allows reading it for the paste command.
+  if (!document.execCommand('paste')) {
+    try {
+      const text = await navigator.clipboard.readText();
+      editor.edit(() => document.execCommand('insertText', false, text));
+    } catch {
+      // nothing to paste
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Insert
+// ---------------------------------------------------------------------------
+
+async function insertTable() {
+  const size = await insertTableDialog();
+  if (!size) return;
+  const table = tables.createTable(size.rows, size.columns);
+  editor.insertBlock(table);
+  const first = table.querySelector('td');
+  if (first) placeCaret(first, true);
+}
+
+async function insertImage() {
+  const file = await ws.pickFile([{ name: plain(t('Insert image')), extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'] }]);
+  if (!file) return;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const type = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', bmp: 'bmp', webp: 'webp', svg: 'svg+xml' }[ext] || 'png';
+  const blob = new Blob([file.data], { type: `image/${type}` });
+  editor.insertImageFile(new File([blob], file.name, { type: blob.type }));
+}
+
+async function insertShape() {
+  const shape = await shapeDialog();
+  if (!shape) return;
+  editor.insertImage(images.drawShape(shape), shape.width, shape.height);
+}
+
+async function insertLink() {
+  const r = editor.range() || editor.lastRange;
+  const existing = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).closest('a');
+  const url = await prompt(t('Link...').replace(/\.\.\.$/, ''), 'URL:', existing?.getAttribute('href') || 'https://');
+  if (url === null) return;
+  if (!url.trim()) {
+    editor.exec('unlink');
+    return;
+  }
+  let href;
+  try {
+    href = new URL(url.trim()).href;
+  } catch {
+    href = new URL(`https://${url.trim()}`).href;
+  }
+  if (r && r.collapsed) editor.edit(() => document.execCommand('insertHTML', false, `<a href="${href.replace(/"/g, '&quot;')}">${href.replace(/</g, '&lt;')}</a>`));
+  else editor.exec('createLink', href);
+}
+
+function insertToc() {
+  const headings = [...editor.root.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+  if (!headings.length) {
+    message(t('Table of contents'), t('The document has no headings. Apply a heading style first.'));
+    return;
+  }
+  editor.edit(() => {
+    const old = [...editor.root.querySelectorAll('p[data-toc]')];
+    const entries = headings.map((h) => {
+      const p = document.createElement('p');
+      p.dataset.toc = '1';
+      p.dataset.level = h.nodeName[1];
+      const page = view.printLayout ? view.pageOf(h) + Number(view.hf.firstNumber || 1) : '';
+      p.append(el('span', { class: 'ws-toc-text' }, h.textContent.trim() || t('(empty heading)')),
+        el('span', { class: 'ws-toc-page' }, String(page)));
+      return p;
+    });
+    const fragment = document.createDocumentFragment();
+    fragment.append(...entries);
+    if (old.length) {
+      old[0].before(fragment);
+      old.forEach((p) => p.remove());
+    } else {
+      const r = editor.range() || editor.lastRange;
+      let block = r ? editor.blockOf(r.startContainer) : editor.root.firstElementChild;
+      while (block && block.parentElement !== editor.root) block = block.parentElement;
+      if (block) block.before(fragment);
+      else editor.root.prepend(fragment);
+    }
+  });
+  // The page numbers are right only after the layout: update them once more.
+  requestAnimationFrame(() => {
+    view.layoutNow();
+    const entries = [...editor.root.querySelectorAll('p[data-toc]')];
+    entries.forEach((p, i) => {
+      const page = p.querySelector('.ws-toc-page');
+      if (page && headings[i] && view.printLayout) page.textContent = String(view.pageOf(headings[i]) + Number(view.hf.firstNumber || 1));
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Headers and footers
+// ---------------------------------------------------------------------------
+
+function editHeaderFooter(part) {
+  if (!view.printLayout) setView('print');
+  const page = view.visiblePage();
+  const sheet = view.sheets.children[page];
+  const node = sheet?.querySelector(part === 'header' ? '.sheet-header' : '.sheet-footer');
+  if (node) startHeaderFooterEditing(node);
+}
+
+function startHeaderFooterEditing(node) {
+  if (view.hfEditing) finishHeaderFooterEditing();
+  const part = node.dataset.part;
+  const kind = node.dataset.kind;
+  view.hfEditing = { node, part, kind };
+  node.innerHTML = view.hf[part][kind] || '<p><br></p>';
+  node.contentEditable = 'true';
+  node.classList.add('editing');
+  document.body.classList.add('hf-editing');
+  node.focus();
+  placeCaret(node, false);
+  const finish = (e) => {
+    if (e.type === 'keydown' && e.key !== 'Escape') return;
+    if (e.type === 'mousedown' && node.contains(e.target)) return;
+    document.removeEventListener('mousedown', finish, true);
+    node.removeEventListener('keydown', finish);
+    finishHeaderFooterEditing();
+  };
+  node.addEventListener('keydown', finish);
+  setTimeout(() => document.addEventListener('mousedown', finish, true), 0);
+  toast(`${t(part === 'header' ? 'Header' : 'Footer')}: Esc`);
+}
+
+function finishHeaderFooterEditing() {
+  const editing = view.hfEditing;
+  if (!editing) return;
+  const { node, part, kind } = editing;
+  const holder = document.createElement('div');
+  holder.innerHTML = node.innerHTML;
+  const html = holder.textContent.trim() || holder.querySelector('img') ? holder.innerHTML : '';
+  if (html !== (view.hf[part][kind] || '')) {
+    view.hf[part][kind] = html;
+    markModified(true);
+  }
+  node.contentEditable = 'false';
+  node.classList.remove('editing');
+  document.body.classList.remove('hf-editing');
+  view.hfEditing = null;
+  view.layoutNow();
+  editor.focus();
+}
+
+function pageNumberMenu() {
+  const anchor = document.querySelector('.rb-button[aria-label="' + CSS.escape(commands.pageNumber.label) + '"]') || document.body;
+  const add = (part, align) => () => {
+    const text = `<p style="text-align:${align}">{PAGE}</p>`;
+    view.hf[part].primary = text;
+    if (view.hf.differentFirstPage) view.hf[part].first = text;
+    if (view.hf.differentOddEven) view.hf[part].even = text;
+    view.layoutNow();
+    markModified(true);
+  };
+  popupMenu(anchor, [
+    { label: `${t('Header')}: ${t('Left')}`, icon: 'alignleft', run: add('header', 'left') },
+    { label: `${t('Header')}: ${t('Center')}`, icon: 'aligncenter', run: add('header', 'center') },
+    { label: `${t('Header')}: ${t('Right')}`, icon: 'alignright', run: add('header', 'right') },
+    { separator: true },
+    { label: `${t('Footer')}: ${t('Left')}`, icon: 'alignleft', run: add('footer', 'left') },
+    { label: `${t('Footer')}: ${t('Center')}`, icon: 'aligncenter', run: add('footer', 'center') },
+    { label: `${t('Footer')}: ${t('Right')}`, icon: 'alignright', run: add('footer', 'right') },
+    { separator: true },
+    { label: t('Page %1 of %2', '{PAGE}', '{PAGES}'), run: () => {
+      view.hf.footer.primary = `<p style="text-align:center">${t('Page %1 of %2', '{PAGE}', '{PAGES}')}</p>`;
+      view.layoutNow();
+      markModified(true);
+    } },
+    { separator: true },
+    { label: t('Options...'), run: () => headerFooterOptions() },
+  ]);
+}
+
+async function headerFooterOptions() {
+  const result = await headerFooterOptionsDialog(view.hf);
+  if (!result) return;
+  Object.assign(view.hf, result);
+  view.layoutNow();
+  markModified(true);
+}
+
+// ---------------------------------------------------------------------------
+// Page setup
+// ---------------------------------------------------------------------------
+
+function setPage(patch) {
+  const page = { ...view.page, ...patch, margins: { ...view.page.margins, ...(patch.margins || {}) } };
+  if (patch.size && PAPER_SIZES[patch.size]) [page.width, page.height] = PAPER_SIZES[patch.size];
+  view.setPage(page);
+  markModified(true);
+  ribbon.update();
+}
+
+function setOrientation(orientation) {
+  setPage({ orientation });
+}
+
+async function pageSetup() {
+  const result = await pageSetupDialog(view.page);
+  if (result) setPage(result);
+}
+
+// ---------------------------------------------------------------------------
+// Tables and pictures
+// ---------------------------------------------------------------------------
+
+// The cells of the selection (or the cell of the cursor).
+function selectedCells(cell) {
+  const r = editor.range() || editor.lastRange;
+  if (!r || r.collapsed) return [cell];
+  const all = tables.cellsOfTable(cell);
+  const selected = all.filter((c) => r.intersectsNode(c));
+  return selected.length ? selected : [cell];
+}
+
+function mergeCells() {
+  const cell = editor.currentCell();
+  if (!cell) {
+    message(t('Table'), t('Place the cursor in a table first.'));
+    return;
+  }
+  const r = editor.range() || editor.lastRange;
+  const endNode = r.endContainer.nodeType === 1 ? r.endContainer : r.endContainer.parentElement;
+  let other = endNode.closest('td, th');
+  if (!other || other === cell) {
+    // without a selection over several cells: merge with the cell to the right
+    other = cell.nextElementSibling;
+  }
+  if (!other) return;
+  editor.edit(() => tables.mergeCells(cell, other));
+}
+
+async function columnWidth() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const cm = await prompt(t('Column width'), t('Width in centimetres:'), (cell.offsetWidth / (96 / 2.54)).toFixed(2),
+    { type: 'number', min: 0.2, max: 100, step: 0.1 });
+  if (cm) editor.edit(() => tables.setColumnWidth(cell, cm * 96 / 2.54));
+}
+
+async function rowHeight() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const cm = await prompt(t('Row height'), t('Height in centimetres:'), (cell.closest('tr').offsetHeight / (96 / 2.54)).toFixed(2),
+    { type: 'number', min: 0, max: 100, step: 0.1 });
+  if (cm !== null) editor.edit(() => tables.setRowHeight(cell, cm * 96 / 2.54));
+}
+
+async function cellColor() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const color = await pickColor(t('Cell color'), rgbToHex(getComputedStyle(cell).backgroundColor) || '#ffffff');
+  if (color) editor.edit(() => tables.setCellStyle(selectedCells(cell), { 'background-color': color }));
+}
+
+async function borderColor() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const color = await pickColor(t('Border color'), rgbToHex(getComputedStyle(cell).borderTopColor) || '#808080');
+  if (color) editor.edit(() => tables.setCellStyle(tables.cellsOfTable(cell), { 'border-color': color }));
+}
+
+async function borderWidth() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const px = await prompt(t('Border width'), t('Width in pixels:'), parseFloat(getComputedStyle(cell).borderTopWidth) || 1,
+    { type: 'number', min: 0, max: 20 });
+  if (px === null) return;
+  editor.edit(() => {
+    const color = getComputedStyle(cell).borderTopColor;
+    tables.setCellStyle(tables.cellsOfTable(cell), { border: px ? `${px}px solid ${color}` : 'none' });
+  });
+}
+
+async function exportTable() {
+  const cell = editor.currentCell();
+  if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
+  const path = await ws.saveDialog('table.csv', [{ name: 'CSV', extensions: ['csv'] }]);
+  if (!path) return;
+  await ws.writeFile(path, tables.tableToCsv(cell.closest('table')), false);
+  toast(t('Table exported'));
+}
+
+function setImageWrap(mode) {
+  const img = editor.currentImage();
+  if (!img) return;
+  editor.edit(() => {
+    if (mode === 'inline') delete img.dataset.wrap;
+    else img.dataset.wrap = mode;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Review
+// ---------------------------------------------------------------------------
+
+function toggleSpelling() {
+  editor.root.spellcheck = !editor.root.spellcheck;
+  // Chromium draws the marks again when the text is focused again.
+  editor.root.blur();
+  editor.focus();
+  settings.spellcheck = editor.root.spellcheck;
+  ws.setSettings({ spellcheck: settings.spellcheck });
+  ribbon.update();
+}
+
+function readAloud() {
+  if (speechSynthesis.speaking) {
+    speechSynthesis.cancel();
+    ribbon.update();
+    return;
+  }
+  const r = editor.range() || editor.lastRange;
+  let text = r && !r.collapsed ? r.toString() : '';
+  if (!text && r) {
+    const rest = document.createRange();
+    rest.setStart(r.startContainer, r.startOffset);
+    rest.setEndAfter(editor.root.lastChild);
+    text = rest.toString();
+  }
+  if (!text.trim()) text = editor.plainText();
+  if (!text.trim()) {
+    message(t('Read aloud'), t('There is no text to read.'));
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text.slice(0, 32000));
+  utterance.lang = (settings.spellLanguages || [])[0] || language();
+  utterance.onend = () => ribbon.update();
+  utterance.onerror = (e) => {
+    ribbon.update();
+    if (e.error !== 'canceled' && e.error !== 'interrupted') toast(t('Speech output failed: %1', e.error));
+  };
+  speechSynthesis.speak(utterance);
+  ribbon.update();
+}
+
+function wordCount() {
+  const text = editor.plainText();
+  const words = countWords(text);
+  const chars = text.replace(/\n/g, '').length;
+  const charsNoSpaces = text.replace(/\s/g, '').length;
+  const paragraphs = text.split(/\n+/).filter((p) => p.trim()).length;
+  const rows = [
+    [t('Pages'), view.printLayout ? view.pageCount : '–'], [t('Words: %1', '').replace(/[:\s]+$/, ''), words],
+    [t('Characters: %1', '').replace(/[:\s]+$/, ''), chars], [t('Characters (without spaces)'), charsNoSpaces],
+    [t('Paragraph'), paragraphs],
+  ];
+  dialog(t('Word count'), el('table', { class: 'stats' },
+    rows.map(([label, value]) => el('tr', null, el('td', null, label), el('td', null, String(value))))));
+}
+
+// ---------------------------------------------------------------------------
+// Find and replace
+// ---------------------------------------------------------------------------
+
+let findBar;
+let findInput;
+let replaceInput;
+let findStatus;
+let matchCase;
+
+function buildFindBar() {
+  findInput = el('input', { type: 'search', placeholder: t('Find:').replace(/:$/, ''), onkeydown: (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doFind(e.shiftKey);
+    }
+    if (e.key === 'Escape') hideFind();
+  }, oninput: () => { findStatus.textContent = ''; } });
+  replaceInput = el('input', { type: 'text', placeholder: t('Replace with'), onkeydown: (e) => {
+    if (e.key === 'Escape') hideFind();
+    if (e.key === 'Enter') replaceOne();
+  } });
+  matchCase = el('input', { type: 'checkbox' });
+  findStatus = el('span', { class: 'find-status' });
+  findBar = el('div', { id: 'find-bar', hidden: true },
+    el('div', { class: 'find-row' }, findInput,
+      el('button', { type: 'button', title: t('Previous'), onclick: () => doFind(true) }, '▲'),
+      el('button', { type: 'button', title: t('Next'), onclick: () => doFind(false) }, '▼'),
+      el('label', { class: 'check', title: t('Match case') }, matchCase, 'Aa'),
+      el('button', { type: 'button', title: t('Close'), onclick: () => hideFind() }, '✕')),
+    el('div', { class: 'find-row replace-row' }, replaceInput,
+      el('button', { type: 'button', onclick: () => replaceOne() }, t('Replace')),
+      el('button', { type: 'button', onclick: () => replaceAll() }, t('Replace all'))),
+    findStatus);
+  document.getElementById('workspace').append(findBar);
+}
+
+function showFind(replace) {
+  findBar.hidden = false;
+  findBar.classList.toggle('with-replace', replace);
+  const r = editor.range();
+  if (r && !r.collapsed && r.toString().length < 200) findInput.value = r.toString();
+  findInput.focus();
+  findInput.select();
+}
+
+function hideFind() {
+  findBar.hidden = true;
+  editor.focus();
+}
+
+function doFind(backward) {
+  const range = findNext(editor.root, findInput.value, { caseSensitive: matchCase.checked }, backward);
+  if (!range) {
+    findStatus.textContent = t('Not found');
+    return null;
+  }
+  findStatus.textContent = '';
+  selectRange(range);
+  editor.lastRange = range.cloneRange();
+  return range;
+}
+
+function replaceOne() {
+  const sel = window.getSelection();
+  const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+  const query = findInput.value;
+  const same = r && editor.root.contains(r.startContainer) &&
+    (matchCase.checked ? r.toString() === query : r.toString().toLowerCase() === query.toLowerCase());
+  if (same) {
+    editor.edit(() => replaceRange(r, replaceInput.value));
+  }
+  doFind(false);
+}
+
+function replaceAll() {
+  const ranges = findAll(editor.root, findInput.value, { caseSensitive: matchCase.checked });
+  if (!ranges.length) {
+    findStatus.textContent = t('Not found');
+    return;
+  }
+  editor.edit(() => {
+    // from the end, so that earlier ranges stay valid
+    for (const r of ranges.reverse()) replaceRange(r, replaceInput.value);
+  });
+  findStatus.textContent = t('%1 replaced', ranges.length);
+}
+
+// ---------------------------------------------------------------------------
+// File view (backstage)
+// ---------------------------------------------------------------------------
+
+function buildBackstage() {
+  const stage = document.getElementById('backstage');
+  const nav = el('nav', { class: 'bs-nav' },
+    el('button', { type: 'button', class: 'bs-back', onclick: () => showBackstage(false) }, icon('back', 24), t('Back')),
+    ...['newDoc', 'open', 'save', 'saveAs', 'exportPdf', 'print'].map((id) => bsItem(id)),
+    el('div', { class: 'bs-gap' }),
+    ...['settings', 'about', 'quit'].map((id) => bsItem(id)));
+  const pane = el('div', { class: 'bs-pane' });
+  stage.append(nav, pane);
+}
+
+function bsItem(id) {
+  const c = commands[id];
+  return el('button', { type: 'button', class: 'bs-item', onclick: () => {
+    showBackstage(false);
+    c.run();
+  } }, icon(c.icon, 20), el('span', null, c.label.replace(/\.\.\.$/, '')));
+}
+
+async function showBackstage(show) {
+  const stage = document.getElementById('backstage');
+  if (!show) {
+    stage.hidden = true;
+    editor.focus();
+    return;
+  }
+  const pane = stage.querySelector('.bs-pane');
+  const recent = await ws.recent();
+  pane.replaceChildren(
+    el('h1', null, t('Welcome to WordSpace')),
+    el('div', { class: 'bs-templates' },
+      el('button', { type: 'button', class: 'bs-template', onclick: () => {
+        showBackstage(false);
+        commands.newDoc.run();
+      } }, el('div', { class: 'bs-template-page' }), el('span', null, t('Blank document')))),
+    el('h2', null, t('Recent')),
+    recent.length
+      ? el('div', { class: 'bs-recent' }, recent.map((p) => el('button', {
+        type: 'button', class: 'bs-recent-item', title: p,
+        onclick: async () => {
+          showBackstage(false);
+          if (await maySaveFirst()) await openPath(p);
+        },
+      }, icon(fileIcon(p), 20), el('span', { class: 'bs-recent-name' }, basename(p)), el('span', { class: 'bs-recent-path' }, dirname(p)))))
+      : el('p', { class: 'bs-empty' }, t('No recently opened documents.')));
+  stage.hidden = false;
+  stage.querySelector('.bs-back').focus();
+}
+
+function fileIcon(p) {
+  return /\.pdf$/i.test(p) ? 'pdf' : 'new';
+}
+
+function basename(p) {
+  return p.split(/[\\/]/).pop();
+}
+
+function dirname(p) {
+  const parts = p.split(/[\\/]/);
+  parts.pop();
+  return parts.join(p.includes('\\') ? '\\' : '/');
+}
+
+// ---------------------------------------------------------------------------
+// Documents
+// ---------------------------------------------------------------------------
+
+function newDocument() {
+  doc.path = null;
+  doc.name = t('Untitled');
+  doc.format = settings.defaultFormat === 'html' ? 'html' : settings.defaultFormat === 'txtp' ? 'txtp' : 'wsd';
+  doc.styles = new StyleSet();
+  doc.extras = [];
+  doc.lineEnding = null;
+  view.page = defaultPage();
+  view.hf = defaultHeaderFooter();
+  applyStyles();
+  fillStyleGallery();
+  editor.setHtml('<p><br></p>');
+  view.layoutNow();
+  editor.history.markSaved();
+  updateTitle();
+  updateStatus();
+}
+
+async function newDocumentAsk() {
+  if (await maySaveFirst()) newDocument();
+}
+
+function isModified() {
+  return editor.history.isModified() || doc.settingsModified;
+}
+
+// Changes outside the text (page setup, headers) do not go through the undo history.
+function markModified(outsideText = false) {
+  if (outsideText) doc.settingsModified = true;
+  updateTitle();
+}
+
+function updateTitle() {
+  const title = `${doc.name}${isModified() ? ' •' : ''} – WordSpace`;
+  document.title = title;
+  ws.setTitle(title, isModified());
+}
+
+// Asks whether to save the changes. Returns false if the user cancelled.
+async function maySaveFirst() {
+  if (!isModified()) return true;
+  const answer = await dialog(t('Unsaved changes'), el('div', { class: 'message' }, t('Do you want to save the changes to "%1"?', doc.name)), [
+    { label: t('Cancel'), value: null },
+    { label: t("Don't save"), value: 'discard' },
+    { label: t('Save'), value: 'save', primary: true },
+  ]);
+  if (answer === 'save') return save(false);
+  return answer === 'discard';
+}
+
+
+function extensionOf(p) {
+  const m = /\.([^.\\/]+)$/.exec(p || '');
+  return m ? m[1].toLowerCase() : '';
+}
+
+function documentState() {
+  return {
+    html: editor.html(), page: view.page, hf: view.hf, styles: doc.styles, extras: doc.extras,
+    lang: (settings.spellLanguages || [])[0] || language(),
+  };
+}
+
+const OPEN_FILTERS = () => [
+  { name: plain(t('Supported documents (*.txtp *.txt %1)', '')).replace(/\s*\(.*\)$/, ''),
+    extensions: ['wsd', 'txtp', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
+  { name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
+  { name: 'TextPAD (.txtp)', extensions: ['txtp'] },
+  { name: 'HTML', extensions: ['html', 'htm'] },
+  { name: plain(t('Plain text')), extensions: ['txt'] },
+  { name: plain(t('All files (*)')).replace(/\s*\(.*\)$/, ''), extensions: ['*'] },
+];
+
+async function openDialog() {
+  if (!await maySaveFirst()) return;
+  let file;
+  try {
+    file = await ws.openDialog(OPEN_FILTERS());
+  } catch (err) {
+    return openFailed(t('Untitled'), err);
+  }
+  if (file) await loadFile(file);
+}
+
+async function openPath(p) {
+  let file;
+  try {
+    file = await ws.readFile(p);
+  } catch (err) {
+    return openFailed(basename(p), err);
+  }
+  await loadFile(file);
+}
+
+function openFailed(name, err) {
+  const text = String(err?.message || err).includes('TOO_LARGE')
+    ? t('The file is larger than the supported limit of 64 MiB.')
+    : String(err?.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  return message(t('Open failed'), t('Could not open "%1":\n%2', name, text));
+}
+
+async function loadFile(file) {
+  const ext = extensionOf(file.name);
+  const bytes = file.data;
+  try {
+    let parsed;
+    let format;
+    if (ext === 'wsd' || ext === 'txtp') {
+      parsed = parseTxtp(new TextDecoder('utf-8').decode(bytes));
+      format = ext;
+    } else if (ext === 'html' || ext === 'htm') {
+      const { text } = decodeText(bytes);
+      parsed = parseHtml(text);
+      format = 'html';
+    } else if (['docx', 'doc', 'odt', 'rtf', 'epub', 'pdf'].includes(ext)) {
+      throw new FormatError(t('This file format is not supported yet: %1', `.${ext}`));
+    } else {
+      const { text, ok } = decodeText(bytes);
+      if (!ok && !await confirm(t('Open document'), t('The file is not valid UTF-8 text and cannot be edited safely.'))) return;
+      parsed = parseText(text);
+      doc.lineEnding = parsed.lineEnding;
+      format = 'txt';
+    }
+    doc.path = file.path;
+    doc.name = file.name;
+    doc.format = format;
+    doc.styles = parsed.styles || new StyleSet();
+    doc.extras = parsed.extras || [];
+    doc.settingsModified = false;
+    view.page = parsed.page || defaultPage();
+    view.hf = parsed.hf || defaultHeaderFooter();
+    applyStyles();
+    fillStyleGallery();
+    editor.setHtml(parsed.html || '<p><br></p>');
+    view.layoutNow();
+    editor.history.markSaved();
+    view.scroller.scrollTop = 0;
+    placeCaret(editor.root.firstElementChild, true);
+    if (view.mode === 'outline') buildOutline();
+    updateTitle();
+    updateStatus();
+    syncRibbon();
+  } catch (err) {
+    const text = String(err?.message || err);
+    message(t('Open failed'), t('Could not open "%1":\n%2', file.name, text));
+  }
+}
+
+const SAVE_FORMATS = () => [
+  { format: 'wsd', name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
+  { format: 'txtp', name: 'TextPAD (.txtp)', extensions: ['txtp'] },
+  { format: 'html', name: 'HTML (.html)', extensions: ['html', 'htm'] },
+  { format: 'txt', name: plain(t('Plain text')) + ' (.txt)', extensions: ['txt'] },
+];
+
+// Saves the document. Returns true when it was saved.
+async function save(askForPath) {
+  let path = doc.path;
+  let format = doc.format;
+  if (askForPath || !path || !['wsd', 'txtp', 'html', 'txt'].includes(format)) {
+    const formats = SAVE_FORMATS();
+    const preferred = formats.find((f) => f.format === format) || formats[0];
+    const ordered = [preferred, ...formats.filter((f) => f !== preferred)];
+    const base = doc.path ? doc.path.replace(/\.[^.\\/]+$/, '') : doc.name.replace(/\.[^.]+$/, '');
+    path = await ws.saveDialog(`${base}.${preferred.extensions[0]}`, ordered.map(({ name, extensions }) => ({ name, extensions })));
+    if (!path) return false;
+    const ext = extensionOf(path);
+    const known = { htm: 'html', html: 'html', txt: 'txt', txtp: 'txtp', wsd: 'wsd' };
+    if (known[ext]) {
+      format = known[ext];
+    } else if (TEXT_EXTENSIONS.includes(ext)) {
+      format = 'txt';
+    } else {
+      format = 'wsd';  // an unknown extension: the own format
+    }
+  }
+  const state = documentState();
+  let data;
+  try {
+    if (format === 'wsd' || format === 'txtp') {
+      data = await writeTxtp(state, format === 'wsd' ? 'wordspace' : 'textpad', info.version);
+    } else if (format === 'html') {
+      if (!await warnLostFeatures('HTML', state)) return false;
+      data = writeHtml(state, doc.name.replace(/\.[^.]+$/, ''));
+    } else {
+      if (hasFormatting(state.html) && !await confirm(t('Formatting will be lost'),
+        t('This document contains formatting that plain text cannot store. Save it anyway?'))) return false;
+      const ending = settings.lineEndings === 'crlf' ? '\r\n' : settings.lineEndings === 'lf' ? '\n'
+        : doc.lineEnding || (info.platform === 'win32' ? '\r\n' : '\n');
+      data = htmlToText(state.html, ending);
+    }
+    await ws.writeFile(path, data);
+  } catch (err) {
+    message(t('Save failed'), t('Could not save "%1":\n%2', basename(path), String(err?.message || err)));
+    return false;
+  }
+  doc.path = path;
+  doc.name = basename(path);
+  doc.format = format;
+  doc.settingsModified = false;
+  editor.history.markSaved();
+  updateTitle();
+  toast(t('Document saved'));
+  return true;
+}
+
+// Headers and footers live only in WordSpace's own format and in printouts.
+async function warnLostFeatures(formatName, state) {
+  const lost = [];
+  const hf = state.hf;
+  if (['header', 'footer'].some((p) => hf[p].primary || hf[p].first || hf[p].even)) lost.push(t('headers and footers'));
+  if (state.extras.some((x) => x.startsWith('<notes'))) lost.push(t('footnotes and endnotes'));
+  if (state.extras.some((x) => x.startsWith('<comments'))) lost.push(t('comments'));
+  if (!lost.length) return true;
+  return confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', formatName, lost.join(', ')));
+}
+
+async function exportPdf() {
+  const base = doc.path ? doc.path.replace(/\.[^.\\/]+$/, '') : doc.name.replace(/\.[^.]+$/, '');
+  const path = await ws.saveDialog(`${base}.pdf`, [{ name: plain(t('PDF document (*.pdf)')).replace(/\s*\(.*\)$/, ''), extensions: ['pdf'] }]);
+  if (!path) return;
+  try {
+    await ws.exportPdf(printHtml(documentState(), doc.name.replace(/\.[^.]+$/, '')), path);
+    toast(t('PDF exported'));
+  } catch (err) {
+    message(t('Export as PDF'), `${t('The PDF file could not be written.')}\n${String(err?.message || err)}`);
+  }
+}
+
+async function printDocument() {
+  if (view.hfEditing) finishHeaderFooterEditing();
+  const result = await ws.print(printHtml(documentState(), doc.name.replace(/\.[^.]+$/, '')));
+  if (result?.success) toast(t('Document sent to the printer'));
+  else if (result && result.reason && !/cancel/i.test(result.reason)) message(t('Print'), t('The document could not be printed.'));
+}
+
+async function openSettings() {
+  const languages = await ws.spellLanguages();
+  const result = await settingsDialog(settings, languages);
+  if (!result) return;
+  const languageChanged = (result.language || 'system') !== (settings.language || 'system');
+  settings = await ws.setSettings(result);
+  editor.autoList = settings.autoList !== false;
+  editor.root.spellcheck = settings.spellcheck !== false;
+  if (languageChanged) message(t('Language changed'), t('The new interface language takes effect after restarting WordSpace.'));
+  ribbon.update();
+}
+
+function about() {
+  message(t('About WordSpace'), t('WordSpace %1\n\nPart of PAD Office.\nLicensed under the GNU General Public License v3 or later.', info.version));
+}
+
+main();

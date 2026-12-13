@@ -1,0 +1,113 @@
+{
+  "name": "wordspace",
+  "productName": "WordSpace",
+  "version": "0.3.0",
+  "description": "WordSpace – word processor of PAD Office",
+  "license": "GPL-3.0-or-later",
+  "author": "PAD Office contributors",
+  "homepage": "https://github.com/Chrisski333/WordSpace",
+  "main": "app/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "locales": "node tools/make-locales.js",
+    "icons": "python tools/gen_icons.py",
+    "check": "node tools/make-locales.js --check && node --test",
+    "test": "node --test",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.padoffice.WordSpace",
+    "productName": "WordSpace",
+    "copyright": "Copyright © 2026 PAD Office contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "app/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "fileAssociations": [
+      {
+        "ext": "wsd",
+        "name": "WordSpace document",
+        "description": "WordSpace document",
+        "role": "Editor",
+        "mimeType": "application/x-wordspace"
+      },
+      {
+        "ext": "txtp",
+        "name": "TextPAD document",
+        "description": "TextPAD document",
+        "role": "Editor",
+        "mimeType": "application/x-textpad"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "tar.gz"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "maintainer": "PAD Office contributors",
+      "synopsis": "Word processor"
+    },
+    "deb": {
+      "packageCategory": "editors"
+    },
+    "publish": null
+  }
+}

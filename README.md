@@ -1,0 +1,86 @@
+# WordSpace 0.3.0
+
+Textverarbeitung aus der Office-Suite **PAD Office**, geschrieben mit Electron, HTML und JavaScript.
+WordSpace ist der Nachfolger von TextPAD (C++/Qt) und übernimmt dessen Oberfläche und Funktionen
+schrittweise. Lizenz: GNU General Public License v3 oder neuer.
+
+> **Status:** Version 0.3.0 (frühe Entwicklungsversion, erste Etappe der Umstellung auf Electron).
+> Die Grundfunktionen sind vorhanden; was aus TextPAD noch fehlt, steht unter „Noch offen“.
+
+## Starten und bauen
+
+Voraussetzung: Node.js 20 oder neuer.
+
+```bash
+npm install
+npm start
+```
+
+Installationspakete (im Ordner `dist/`):
+
+```bash
+npm run dist:win     # Windows: Installer (NSIS) und ZIP
+npm run dist:mac     # macOS: DMG und ZIP (Universal, Apple silicon und Intel)
+npm run dist:linux   # Linux: AppImage, DEB und tar.gz
+```
+
+Bei jedem Push baut GitHub Actions die Pakete für alle drei Systeme (Reiter „Actions“ → Lauf →
+„Artifacts“). Ein Tag `v*` hängt sie zusätzlich an das Release dieses Tags. Die Programme sind nicht
+signiert: Unter Windows erscheint beim ersten Start die SmartScreen-Warnung („Weitere Informationen“ →
+„Trotzdem ausführen“); unter macOS beim ersten Start mit Rechtsklick → „Öffnen“ starten.
+
+Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind).
+
+## Funktionen (Stand 0.3.0)
+
+| Bereich | Stand |
+|---|---|
+| Menüband wie in TextPAD: Tabs *Start*, *Einfügen*, *Referenzen*, *Layout*, *Überprüfen*, *Ansicht*; Gruppen mit Namen, große und kleine Schaltflächen, Formatvorlagen-Galerie; Kontext-Tabs *Tabelle* und *Bild*; einklappbar | umgesetzt |
+| Datei-Ansicht (Backstage): Neu, Öffnen, Speichern, Speichern unter, PDF-Export, Drucken, Einstellungen, zuletzt verwendete Dokumente | umgesetzt |
+| Schnellzugriff (Speichern, Rückgängig, Wiederholen), Statusleiste mit Seite, Wörtern, Ansichten und Zoom-Regler | umgesetzt |
+| Eigenes Symbol-Set (SVG-Vorlagen aus TextPAD), passt sich hellem und dunklem Design an | umgesetzt |
+| Oberfläche in sieben Sprachen: Deutsch, Englisch, Französisch, Italienisch, Niederländisch, Portugiesisch, Spanisch | umgesetzt |
+| Drucklayout mit echten Seiten: Absätze werden zwischen zwei Zeilen auf die nächste Seite umbrochen; Seitenumbruch (Strg+Eingabe) | umgesetzt |
+| Kopf- und Fußzeilen (für alle Seiten, erste Seite, gerade Seiten), direkt auf der Seite bearbeitbar (Doppelklick in den Rand); Seitenzahlen `{PAGE}`/`{PAGES}` in den Formaten 1, I, i, a, A mit Startnummer | umgesetzt |
+| Zoom 10–500 % (Regler, −/+, Strg+Mausrad, Seitenbreite) | umgesetzt |
+| Ansichten: Lesen, Seitenlayout (Druck), Weblayout, Gliederung (Überschriften als Baum, Klick springt zur Stelle) | umgesetzt |
+| Zeichenformat: Schriftart (Liste der installierten Schriften), Größe, fett, kursiv, unterstrichen, durchgestrichen, hoch-/tiefgestellt, Kapitälchen, Unterschneidung, Zeichenabstand, Schrift- und Markierungsfarbe; Schriftart-Dialog | umgesetzt |
+| Absatzformat: Ausrichtung, Zeilenabstand, Abstand vor/nach, Einzüge | umgesetzt |
+| Listen: Aufzählung, Nummerierung, mehrstufige Listen (1. / 1.1. / 1.1.1., 1. / a. / i., I. / A. / 1. und Aufzählungszeichen), Ebene mit Tab/Umschalt+Tab, automatische Listen beim Tippen („1. “, „- “) | umgesetzt |
+| Formatvorlagen: *Standard*, *Überschrift 1–6* und eigene Vorlagen; erstellen, ändern, löschen | umgesetzt |
+| Tabellen: einfügen (Raster), Zeilen/Spalten einfügen und löschen, Zellen verbinden und teilen, Spaltenbreite, Zeilenhöhe, Zellfarbe, Rahmen, vertikale Ausrichtung, Kopfzeile wiederholen, Export als CSV | umgesetzt |
+| Bilder: einfügen, Größe, drehen, spiegeln, zuschneiden, Textumfluss; Formen (Rechteck, Ellipse, Dreieck, Raute, Stern, Pfeil) als Bild | umgesetzt |
+| Links, Inhaltsverzeichnis aus den Überschriften (erneut ausführen aktualisiert es) | umgesetzt |
+| Suchen und Ersetzen (Groß-/Kleinschreibung beachten, alle ersetzen) | umgesetzt |
+| Seite einrichten: A4, A3, A5, Letter, Legal, individuell; Hoch-/Querformat; Ränder | umgesetzt |
+| Rechtschreibprüfung beim Tippen mit Vorschlägen im Kontextmenü (Wörterbücher von Chromium, Sprache in den Einstellungen) | umgesetzt |
+| Vorlesen (Sprachausgabe des Systems), Wörter zählen | umgesetzt |
+| Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Notizen, Kommentare, Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
+| PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken, beides mit Kopf- und Fußzeilen | umgesetzt |
+| Rückgängig/Wiederholen, Nachfrage beim Schließen ungespeicherter Dokumente, Dateien per Doppelklick oder Kommandozeile öffnen | umgesetzt |
+
+## Noch offen
+
+Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
+
+- Dateiformate DOCX, ODT, RTF, EPUB und DOC (TextPAD-Dokumente lassen sich über `.txtp` übernehmen)
+- Fuß- und Endnoten bearbeiten, Kommentare, Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
+  (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
+- Codeansicht, Textspalten, OpenType-Funktionen der Typografie
+- Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)
+- Tabellen-Export als XLSX, XLS und ODS
+- Grammatikregeln, Diktieren
+- Signierte Installationspakete
+
+## Aufbau
+
+- `app/main/` – Hauptprozess: Fenster, Dateizugriff (nur auf ausgewählte Dateien), Einstellungen,
+  PDF-Export und Drucken, Kontextmenü mit Rechtschreibvorschlägen.
+- `app/renderer/` – Oberfläche: Menüband (`ribbon.js`), Editor (`editor.js`, `history.js`), Seiten und
+  Seitenumbruch (`pages.js`), Formatvorlagen (`styles.js`), Tabellen, Bilder, Suchen, Dialoge,
+  Dateiformate (`formats/`), Übersetzungen (`locales/`, erzeugt).
+- `tools/` – Übersetzungstabelle `data.txt` mit `make-locales.js`, Symbol-Vorlagen `icons/icons.py` mit `gen_icons.py`.
+
+## Lizenz
+
+GNU General Public License, Version 3 oder neuer (siehe `LICENSE`).

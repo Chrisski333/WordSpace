@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 PAD Office contributors
+//
+// The dialogs of WordSpace. Each function shows a dialog and resolves with the result
+// (or null when the dialog was cancelled).
+
+import { dialog, el, okCancel } from './ui.js';
+import { LANGUAGES, t } from './i18n.js';
+import { PAPER_SIZES } from './pages.js';
+
+function field(label, input) {
+  return el('label', { class: 'field' }, el('span', null, label), input);
+}
+
+function numberInput(value, min, max, step = 1) {
+  return el('input', { type: 'number', value: String(value), min, max, step });
+}
+
+function select(options, value) {
+  const s = el('select', null, options.map(([v, label]) => el('option', { value: v }, label)));
+  s.value = value;
+  return s;
+}
+
+function checkbox(label, checked) {
+  const input = el('input', { type: 'checkbox' });
+  input.checked = !!checked;
+  return { input, node: el('label', { class: 'check' }, input, el('span', null, label)) };
+}
+
+function readNumber(input, min, max, fallback) {
+  const n = Number(input.value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+// ---------------------------------------------------------------------------
+
+export async function pageSetupDialog(page) {
+  const size = select([...Object.keys(PAPER_SIZES).map((k) => [k, k === 'Letter' ? t('US Letter') : k === 'Legal' ? 'US Legal' : `DIN ${k}`]),
+    ['Custom', t('Custom')]], page.size);
+  const width = numberInput(page.width, 20, 2000, 0.1);
+  const height = numberInput(page.height, 20, 2000, 0.1);
+  const orientation = select([['portrait', t('Portrait')], ['landscape', t('Landscape')]], page.orientation);
+  const m = page.margins;
+  const top = numberInput(m.top, 0, 200, 0.5);
+  const bottom = numberInput(m.bottom, 0, 200, 0.5);
+  const left = numberInput(m.left, 0, 200, 0.5);
+  const right = numberInput(m.right, 0, 200, 0.5);
+  const syncCustom = () => {
+    const custom = size.value === 'Custom';
+    width.disabled = !custom;
+    height.disabled = !custom;
+    if (!custom) {
+      [width.value, height.value] = PAPER_SIZES[size.value].map(String);
+    }
+  };
+  size.addEventListener('change', syncCustom);
+  syncCustom();
+  const content = el('div', { class: 'form-grid' },
+    el('div', { class: 'form-section' }, t('Paper')),
+    field(t('Paper size:'), size), field(t('Width:') + ' (mm)', width), field(t('Height:') + ' (mm)', height),
+    field(t('Orientation:'), orientation),
+    el('div', { class: 'form-section' }, t('Margins') + ' (mm)'),
+    field(t('Top:'), top), field(t('Bottom:'), bottom), field(t('Left:'), left), field(t('Right:'), right));
+  if (!await dialog(t('Page setup'), content, okCancel())) return null;
+  return {
+    size: size.value,
+    width: readNumber(width, 20, 2000, page.width),
+    height: readNumber(height, 20, 2000, page.height),
+    orientation: orientation.value,
+    margins: {
+      top: readNumber(top, 0, 200, m.top), bottom: readNumber(bottom, 0, 200, m.bottom),
+      left: readNumber(left, 0, 200, m.left), right: readNumber(right, 0, 200, m.right),
+    },
+  };
+}
+
+// A grid to pick the size of a new table, plus number fields for larger tables.
+export async function insertTableDialog() {
+  const rows = numberInput(3, 1, 400);
+  const columns = numberInput(3, 1, 50);
+  const grid = el('div', { class: 'table-picker' });
+  const cells = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 10; c++) {
+      const cell = el('div', { class: 'tp-cell' });
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cells.push(cell);
+      grid.append(cell);
+    }
+  }
+  const mark = (R, C) => {
+    for (const cell of cells) cell.classList.toggle('on', Number(cell.dataset.r) < R && Number(cell.dataset.c) < C);
+  };
+  mark(3, 3);
+  let chosen = null;
+  grid.addEventListener('mouseover', (e) => {
+    const cell = e.target.closest('.tp-cell');
+    if (!cell) return;
+    mark(Number(cell.dataset.r) + 1, Number(cell.dataset.c) + 1);
+    rows.value = String(Number(cell.dataset.r) + 1);
+    columns.value = String(Number(cell.dataset.c) + 1);
+  });
+  const content = el('div', null, grid,
+    el('div', { class: 'form-grid' }, field(t('Rows:'), rows), field(t('Columns:'), columns)));
+  const result = await dialog(t('Insert table...').replace(/\.\.\.$/, ''), content, okCancel(), {
+    onOpen: (close) => grid.addEventListener('click', (e) => {
+      const cell = e.target.closest('.tp-cell');
+      if (!cell) return;
+      chosen = { rows: Number(cell.dataset.r) + 1, columns: Number(cell.dataset.c) + 1 };
+      close(true);
+    }),
+  });
+  if (!result) return null;
+  return chosen || { rows: readNumber(rows, 1, 400, 3), columns: readNumber(columns, 1, 50, 3) };
+}
+
+// Creating or changing a paragraph style.
+export async function styleDialog(style, styles, isNew, fonts) {
+  const name = el('input', { type: 'text', value: style.name || styleLabel(style) });
+  name.disabled = !isNew && (style.id === 'normal' || /^heading[1-6]$/.test(style.id));
+  const family = fontSelect(fonts, style.family, t('Default font of the document'));
+  const size = numberInput(style.size, 1, 400, 0.5);
+  const bold = checkbox(t('Bold'), style.bold);
+  const italic = checkbox(t('Italic'), style.italic);
+  const underline = checkbox(t('Underline'), style.underline);
+  const color = el('input', { type: 'color', value: style.color || '#000000' });
+  const useColor = checkbox(t('Font color'), !!style.color);
+  const align = select([['left', t('Left')], ['center', t('Centered')], ['right', t('Right')], ['justify', t('Justified')]], style.align);
+  const before = numberInput(style.before, 0, 500, 1);
+  const after = numberInput(style.after, 0, 500, 1);
+  const lineHeight = select([['100', '1,0'], ['115', '1,15'], ['150', '1,5'], ['200', '2,0'], ['250', '2,5'], ['300', '3,0']],
+    String(style.lineHeight));
+  const indent = numberInput(style.indent, 0, 500, 1);
+  const firstLine = numberInput(style.firstLine, -500, 500, 1);
+  const level = select([['0', t('Body text')], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), t('Level %1', n)])], String(style.headingLevel));
+  level.disabled = !isNew;
+  const next = select(styles.styles.map((s) => [s.id, styleLabel(s)]), style.next || 'normal');
+  const content = el('div', { class: 'form-grid' },
+    field(t('Name:'), name), field(t('Font:'), family), field(t('Size:') + ' (pt)', size),
+    el('div', { class: 'form-row' }, bold.node, italic.node, underline.node),
+    el('div', { class: 'form-row' }, useColor.node, color),
+    field(t('Alignment:'), align), field(t('Space before:') + ' (pt)', before), field(t('Space after:') + ' (pt)', after),
+    field(t('Line spacing:'), lineHeight), field(t('Left indent:') + ' (pt)', indent), field(t('First line:') + ' (pt)', firstLine),
+    field(t('Outline level:'), level), field(t('Style for the following paragraph:'), next));
+  if (!await dialog(isNew ? t('New style') : t('Modify style'), content, okCancel())) return null;
+  return {
+    ...style,
+    name: name.disabled ? style.name : (name.value.trim() || style.id).slice(0, 64),
+    family: family.value,
+    size: readNumber(size, 1, 400, style.size),
+    bold: bold.input.checked, italic: italic.input.checked, underline: underline.input.checked,
+    color: useColor.input.checked ? color.value : '',
+    align: align.value,
+    before: readNumber(before, 0, 500, 0), after: readNumber(after, 0, 500, 0),
+    lineHeight: Number(lineHeight.value), indent: readNumber(indent, 0, 500, 0), firstLine: readNumber(firstLine, -500, 500, 0),
+    headingLevel: Number(level.value), next: next.value,
+  };
+}
+
+export function styleLabel(style) {
+  if (style.id === 'normal') return t('Normal');
+  const m = /^heading([1-6])$/.exec(style.id);
+  if (m) return t('Heading %1', m[1]);
+  return style.name || style.id;
+}
+
+export function fontSelect(fonts, value, defaultLabel) {
+  const options = defaultLabel ? [['', defaultLabel]] : [];
+  const list = [...new Set([...(value ? [value] : []), ...fonts])].sort((a, b) => a.localeCompare(b));
+  const s = select([...options, ...list.map((f) => [f, f])], value || '');
+  return s;
+}
+
+// The font dialog (Ctrl+D): font, size, style, colour, effects and spacing of the selected text.
+export async function fontDialog(current, fonts) {
+  const family = fontSelect(fonts, current.family, null);
+  const size = numberInput(current.size || 11, 1, 1638, 0.5);
+  const bold = checkbox(t('Bold'), current.bold);
+  const italic = checkbox(t('Italic'), current.italic);
+  const underlineStyle = select([['none', t('None')], ['solid', t('Single')], ['double', 'Double'], ['dotted', t('Dotted')],
+    ['dashed', t('Dashed')], ['wavy', t('Wave')]], current.underline || 'none');
+  const underlineColor = el('input', { type: 'color', value: current.underlineColor || '#000000' });
+  const color = el('input', { type: 'color', value: current.color || '#000000' });
+  const strike = checkbox(t('Strikethrough'), current.strike);
+  const overline = checkbox(t('Overline'), current.overline);
+  const caps = select([['none', t('As typed')], ['small-caps', t('Small capitals')], ['uppercase', t('All capitals')],
+    ['lowercase', t('All lowercase')], ['capitalize', t('Capitalize each word')]], current.caps || 'none');
+  const position = select([['baseline', t('Normal')], ['super', t('Superscript')], ['sub', t('Subscript')]], current.position || 'baseline');
+  const spacing = numberInput(current.spacing ?? 0, -50, 200, 1);
+  const scale = numberInput(current.scale ?? 100, 25, 400, 1);
+  const kerning = checkbox(t('Kerning'), current.kerning !== false);
+  const preview = el('div', { class: 'font-preview' }, 'AaBbYyZz 123 – WordSpace');
+  const update = () => {
+    const s = preview.style;
+    s.fontFamily = family.value ? `"${family.value}"` : '';
+    s.fontSize = `${Math.min(48, Number(size.value) || 11)}pt`;
+    s.fontWeight = bold.input.checked ? 'bold' : 'normal';
+    s.fontStyle = italic.input.checked ? 'italic' : 'normal';
+    const lines = [];
+    if (underlineStyle.value !== 'none') lines.push('underline');
+    if (strike.input.checked) lines.push('line-through');
+    if (overline.input.checked) lines.push('overline');
+    s.textDecorationLine = lines.join(' ') || 'none';
+    s.textDecorationStyle = underlineStyle.value === 'none' ? '' : underlineStyle.value;
+    s.textDecorationColor = underlineColor.value;
+    s.color = color.value;
+    s.fontVariant = caps.value === 'small-caps' ? 'small-caps' : 'normal';
+    s.textTransform = ['uppercase', 'lowercase', 'capitalize'].includes(caps.value) ? caps.value : 'none';
+    s.letterSpacing = `${(Number(spacing.value) || 0) / 100}em`;
+    s.fontStretch = `${Number(scale.value) || 100}%`;
+    s.fontKerning = kerning.input.checked ? 'auto' : 'none';
+  };
+  const content = el('div', null,
+    el('div', { class: 'form-grid' },
+      field(t('Font:'), family), field(t('Size:') + ' (pt)', size),
+      el('div', { class: 'form-row' }, bold.node, italic.node),
+      field(t('Color:'), color),
+      field(t('Underline:'), underlineStyle), field(t('Underline color:'), underlineColor),
+      el('div', { class: 'form-row' }, strike.node, overline.node, kerning.node),
+      field(t('Capitalization:'), caps), field(t('Position:'), position),
+      field(t('Spacing:') + ' (%)', spacing), field(t('Scale:') + ' (%)', scale)),
+    el('div', { class: 'form-section' }, t('Preview')), preview);
+  content.addEventListener('input', update);
+  content.addEventListener('change', update);
+  update();
+  if (!await dialog(t('Font'), content, okCancel(), { wide: true })) return null;
+  return {
+    family: family.value, size: readNumber(size, 1, 1638, 11), bold: bold.input.checked, italic: italic.input.checked,
+    underline: underlineStyle.value, underlineColor: underlineColor.value, color: color.value,
+    strike: strike.input.checked, overline: overline.input.checked, caps: caps.value, position: position.value,
+    spacing: readNumber(spacing, -50, 200, 0), scale: readNumber(scale, 25, 400, 100), kerning: kerning.input.checked,
+  };
+}
+
+export async function headerFooterOptionsDialog(hf) {
+  const first = checkbox(t('Different first page'), hf.differentFirstPage);
+  const oddEven = checkbox(t('Different odd and even pages'), hf.differentOddEven);
+  const format = select([['arabic', '1, 2, 3'], ['roman', 'I, II, III'], ['lowerRoman', 'i, ii, iii'], ['lower', 'a, b, c'], ['upper', 'A, B, C']],
+    hf.numberFormat);
+  const start = numberInput(hf.firstNumber, -100000, 100000, 1);
+  const content = el('div', { class: 'form-grid' }, first.node, oddEven.node,
+    field(t('Page number format:'), format), field(t('Start numbering at:'), start));
+  if (!await dialog(t('Header and footer options'), content, okCancel())) return null;
+  return {
+    differentFirstPage: first.input.checked, differentOddEven: oddEven.input.checked,
+    numberFormat: format.value, firstNumber: Math.round(readNumber(start, -100000, 100000, 1)),
+  };
+}
+
+export async function cropDialog() {
+  const inputs = ['Left:', 'Top:', 'Right:', 'Bottom:'].map(() => numberInput(0, 0, 95, 1));
+  const content = el('div', { class: 'form-grid' },
+    ['Left:', 'Top:', 'Right:', 'Bottom:'].map((label, i) => field(t(label) + ' (%)', inputs[i])));
+  if (!await dialog(t('Crop image...').replace(/\.\.\.$/, ''), content, okCancel())) return null;
+  const [left, top, right, bottom] = inputs.map((i) => readNumber(i, 0, 95, 0));
+  if (left + right >= 100 || top + bottom >= 100) return null;
+  return { left, top, right, bottom };
+}
+
+export async function shapeDialog() {
+  const kinds = [['rectangle', t('Rectangle')], ['rounded', t('Rounded rectangle')], ['ellipse', t('Ellipse')],
+    ['triangle', t('Triangle')], ['diamond', t('Diamond')], ['star', t('Star')], ['arrow', t('Arrow')]];
+  const kind = select(kinds, 'rectangle');
+  const width = numberInput(4, 0.2, 40, 0.1);
+  const height = numberInput(3, 0.2, 40, 0.1);
+  const fill = checkbox(t('Fill the shape'), true);
+  const fillColor = el('input', { type: 'color', value: '#4472c4' });
+  const outline = el('input', { type: 'color', value: '#2f528f' });
+  const outlineWidth = numberInput(1.5, 0, 20, 0.5);
+  const content = el('div', { class: 'form-grid' }, field(t('Shape:'), kind),
+    field(t('Width:') + ' (cm)', width), field(t('Height:') + ' (cm)', height),
+    el('div', { class: 'form-row' }, fill.node, fillColor),
+    field(t('Outline color:'), outline), field(t('Outline width:') + ' (pt)', outlineWidth));
+  if (!await dialog(t('Insert shape'), content, okCancel())) return null;
+  const cm = 96 / 2.54;
+  return {
+    kind: kind.value, width: readNumber(width, 0.2, 40, 4) * cm, height: readNumber(height, 0.2, 40, 3) * cm,
+    fill: fill.input.checked, fillColor: fillColor.value, outline: outline.value,
+    outlineWidth: readNumber(outlineWidth, 0, 20, 1.5) * 96 / 72,
+  };
+}
+
+export async function settingsDialog(settings, spellLanguages) {
+  const language = select([['system', t('System default')], ...LANGUAGES], settings.language || 'system');
+  const theme = select([['system', t('Follow system')], ['light', t('Light')], ['dark', t('Dark')]], settings.theme || 'system');
+  const format = select([['wsd', t('WordSpace document') + ' (.wsd)'], ['txtp', 'TextPAD (.txtp)'], ['html', 'HTML (.html)']],
+    settings.defaultFormat || 'wsd');
+  const lineEndings = select([['auto', t('Automatic (platform default)')], ['lf', t('Unix (LF)')], ['crlf', t('Windows (CRLF)')]],
+    settings.lineEndings || 'auto');
+  const author = el('input', { type: 'text', value: settings.author || '' });
+  const autoList = checkbox(t('Create lists automatically while typing'), settings.autoList !== false);
+  const spelling = checkbox(t('Check spelling while typing'), settings.spellcheck !== false);
+  const spellLanguage = select([['', t('Automatic')], ...spellLanguages.map((l) => [l, l])], (settings.spellLanguages || [])[0] || '');
+  const content = el('div', { class: 'form-grid' },
+    field(t('Interface language:'), language), field(t('Appearance:'), theme),
+    field(t('Default file format:'), format), field(t('Line endings for plain text:'), lineEndings),
+    field(t('Your name (for comments):'), author), autoList.node,
+    el('div', { class: 'form-section' }, t('Proofing')), spelling.node,
+    field(t('Default language of texts:'), spellLanguage));
+  if (!await dialog(t('Settings'), content, okCancel(), { wide: true })) return null;
+  return {
+    language: language.value, theme: theme.value, defaultFormat: format.value, lineEndings: lineEndings.value,
+    author: author.value.trim().slice(0, 100), autoList: autoList.input.checked, spellcheck: spelling.input.checked,
+    spellLanguages: spellLanguage.value ? [spellLanguage.value] : [],
+  };
+}

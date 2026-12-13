@@ -1,0 +1,680 @@
+New|Neu|Nouveau|Nuovo|Nieuw|Novo|Nuevo
+Open...|Öffnen...|Ouvrir...|Apri...|Openen...|Abrir...|Abrir...
+Save|Speichern|Enregistrer|Salva|Opslaan|Guardar|Guardar
+Save as...|Speichern unter...|Enregistrer sous...|Salva come...|Opslaan als...|Guardar como...|Guardar como...
+Export as PDF...|Als PDF exportieren...|Exporter en PDF...|Esporta come PDF...|Exporteren als PDF...|Exportar como PDF...|Exportar como PDF...
+Settings...|Einstellungen...|Paramètres...|Impostazioni...|Instellingen...|Definições...|Configuración...
+Quit|Beenden|Quitter|Esci|Afsluiten|Sair|Salir
+About WordSpace|Über WordSpace|À propos de WordSpace|Informazioni su WordSpace|Over WordSpace|Acerca do WordSpace|Acerca de WordSpace
+Undo|Rückgängig|Annuler|Annulla|Ongedaan maken|Anular|Deshacer
+Redo|Wiederholen|Rétablir|Ripeti|Opnieuw|Refazer|Rehacer
+Cut|Ausschneiden|Couper|Taglia|Knippen|Cortar|Cortar
+Copy|Kopieren|Copier|Copia|Kopiëren|Copiar|Copiar
+Paste|Einfügen|Coller|Incolla|Plakken|Colar|Pegar
+Select all|Alles auswählen|Tout sélectionner|Seleziona tutto|Alles selecteren|Selecionar tudo|Seleccionar todo
+Bold|Fett|Gras|Grassetto|Vet|Negrito|Negrita
+Italic|Kursiv|Italique|Corsivo|Cursief|Itálico|Cursiva
+Underline|Unterstrichen|Souligné|Sottolineato|Onderstrepen|Sublinhado|Subrayado
+Strikethrough|Durchgestrichen|Barré|Barrato|Doorhalen|Rasurado|Tachado
+Text color...|Textfarbe...|Couleur du texte...|Colore del testo...|Tekstkleur...|Cor do texto...|Color del texto...
+Align left|Linksbündig|Aligner à gauche|Allinea a sinistra|Links uitlijnen|Alinhar à esquerda|Alinear a la izquierda
+Center|Zentriert|Centrer|Centra|Centreren|Centrar|Centrar
+Align right|Rechtsbündig|Aligner à droite|Allinea a destra|Rechts uitlijnen|Alinhar à direita|Alinear a la derecha
+Justify|Blocksatz|Justifier|Giustifica|Uitvullen|Justificar|Justificar
+Normal|Standard|Normal|Normale|Standaard|Normal|Normal
+@Page@Normal|Normal|Normales|Normali|Normaal|Normais|Normales
+Heading %1|Überschrift %1|Titre %1|Titolo %1|Kop %1|Título %1|Título %1
+Before: |Davor: |Avant : |Prima: |Voor: |Antes: |Antes: 
+After: |Danach: |Après : |Dopo: |Na: |Depois: |Después: 
+Bulleted list|Aufzählung|Liste à puces|Elenco puntato|Opsomming|Lista com marcadores|Lista con viñetas
+Numbered list|Nummerierte Liste|Liste numérotée|Elenco numerato|Genummerde lijst|Lista numerada|Lista numerada
+Increase indent|Einzug vergrößern|Augmenter le retrait|Aumenta rientro|Inspringing vergroten|Aumentar avanço|Aumentar sangría
+Decrease indent|Einzug verkleinern|Diminuer le retrait|Riduci rientro|Inspringing verkleinen|Diminuir avanço|Disminuir sangría
+Read|Lesen|Lecture|Lettura|Lezen|Leitura|Lectura
+Print layout|Seitenlayout (Druck)|Mode Page|Layout di stampa|Afdrukindeling|Esquema de impressão|Diseño de impresión
+Web layout|Weblayout|Mode Web|Layout Web|Weblay-out|Esquema Web|Diseño web
+Outline view|Gliederungsansicht|Mode Plan|Visualizzazione struttura|Overzichtsweergave|Vista de estrutura|Vista de esquema
+Code view|Codeansicht|Mode Code|Visualizzazione codice|Codeweergave|Vista de código|Vista de código
+File|Datei|Fichier|File|Bestand|Ficheiro|Archivo
+Home|Start|Accueil|Home|Start|Base|Inicio
+View|Ansicht|Affichage|Visualizza|Beeld|Ver|Vista
+&File|&Datei|&Fichier|&File|&Bestand|&Ficheiro|&Archivo
+&Edit|&Bearbeiten|&Édition|&Modifica|B&ewerken|&Editar|&Edición
+&View|&Ansicht|&Affichage|&Visualizza|&Beeld|&Ver|&Ver
+&Help|&Hilfe|&Aide|&Aiuto|&Help|&Ajuda|&Ayuda
+Insert table...|Tabelle einfügen...|Insérer un tableau...|Inserisci tabella...|Tabel invoegen...|Inserir tabela...|Insertar tabla...
+Insert image...|Bild einfügen...|Insérer une image...|Inserisci immagine...|Afbeelding invoegen...|Inserir imagem...|Insertar imagen...
+Rotate left|Nach links drehen|Pivoter à gauche|Ruota a sinistra|Naar links draaien|Rodar para a esquerda|Girar a la izquierda
+Rotate right|Nach rechts drehen|Pivoter à droite|Ruota a destra|Naar rechts draaien|Rodar para a direita|Girar a la derecha
+Flip horizontally|Horizontal spiegeln|Retourner horizontalement|Rifletti orizzontalmente|Horizontaal spiegelen|Inverter horizontalmente|Voltear horizontalmente
+Flip vertically|Vertikal spiegeln|Retourner verticalement|Rifletti verticalmente|Verticaal spiegelen|Inverter verticalmente|Voltear verticalmente
+Crop image...|Bild zuschneiden...|Rogner l'image...|Ritaglia immagine...|Afbeelding bijsnijden...|Recortar imagem...|Recortar imagen...
+Table of contents|Inhaltsverzeichnis|Table des matières|Indice|Inhoudsopgave|Índice|Tabla de contenido
+Insert|Einfügen|Insertion|Inserisci|Invoegen|Inserir|Insertar
+Row above|Zeile oberhalb|Ligne au-dessus|Riga sopra|Rij erboven|Linha acima|Fila arriba
+Row below|Zeile unterhalb|Ligne en dessous|Riga sotto|Rij eronder|Linha abaixo|Fila abajo
+Column left|Spalte links|Colonne à gauche|Colonna a sinistra|Kolom links|Coluna à esquerda|Columna a la izquierda
+Column right|Spalte rechts|Colonne à droite|Colonna a destra|Kolom rechts|Coluna à direita|Columna a la derecha
+Delete row|Zeile löschen|Supprimer la ligne|Elimina riga|Rij verwijderen|Eliminar linha|Eliminar fila
+Delete column|Spalte löschen|Supprimer la colonne|Elimina colonna|Kolom verwijderen|Eliminar coluna|Eliminar columna
+Merge cells|Zellen verbinden|Fusionner les cellules|Unisci celle|Cellen samenvoegen|Unir células|Combinar celdas
+Split cell|Zelle teilen|Fractionner la cellule|Dividi cella|Cel splitsen|Dividir célula|Dividir celda
+Cell color...|Zellfarbe...|Couleur de cellule...|Colore cella...|Celkleur...|Cor da célula...|Color de celda...
+Border color...|Rahmenfarbe...|Couleur de bordure...|Colore bordo...|Randkleur...|Cor da borda...|Color del borde...
+Border width...|Rahmenstärke...|Épaisseur de bordure...|Spessore bordo...|Randdikte...|Espessura da borda...|Grosor del borde...
+Column width...|Spaltenbreite...|Largeur de colonne...|Larghezza colonna...|Kolombreedte...|Largura da coluna...|Ancho de columna...
+Place the cursor in a table first.|Setzen Sie den Cursor zuerst in eine Tabelle.|Placez d'abord le curseur dans un tableau.|Posiziona prima il cursore in una tabella.|Plaats de cursor eerst in een tabel.|Coloque primeiro o cursor numa tabela.|Coloque primero el cursor en una tabla.
+Cell color|Zellfarbe|Couleur de cellule|Colore cella|Celkleur|Cor da célula|Color de celda
+Border color|Rahmenfarbe|Couleur de bordure|Colore bordo|Randkleur|Cor da borda|Color del borde
+Border width|Rahmenstärke|Épaisseur de bordure|Spessore bordo|Randdikte|Espessura da borda|Grosor del borde
+Width in pixels:|Breite in Pixeln:|Largeur en pixels :|Larghezza in pixel:|Breedte in pixels:|Largura em pixels:|Ancho en píxeles:
+Table|Tabelle|Tableau|Tabella|Tabel|Tabela|Tabla
+DIN A4|DIN A4|DIN A4|DIN A4|DIN A4|DIN A4|DIN A4
+DIN A3|DIN A3|DIN A3|DIN A3|DIN A3|DIN A3|DIN A3
+DIN A5|DIN A5|DIN A5|DIN A5|DIN A5|DIN A5|DIN A5
+US Letter|US Letter|US Letter|US Letter|US Letter|US Letter|US Letter
+Custom...|Benutzerdefiniert...|Personnalisé...|Personalizzato...|Aangepast...|Personalizado...|Personalizado...
+Margins: Normal|Ränder: Normal|Marges : normales|Margini: normali|Marges: normaal|Margens: normais|Márgenes: normales
+Margins: Narrow|Ränder: Schmal|Marges : étroites|Margini: stretti|Marges: smal|Margens: estreitas|Márgenes: estrechos
+Margins: Medium|Ränder: Mittel|Marges : moyennes|Margini: medi|Marges: gemiddeld|Margens: médias|Márgenes: moderados
+Margins: Wide|Ränder: Breit|Marges : larges|Margini: larghi|Marges: breed|Margens: largas|Márgenes: anchos
+Margins: Custom...|Ränder: Benutzerdefiniert...|Marges : personnalisées...|Margini: personalizzati...|Marges: aangepast...|Margens: personalizadas...|Márgenes: personalizados...
+Portrait|Hochformat|Portrait|Verticale|Staand|Retrato|Vertical
+Landscape|Querformat|Paysage|Orizzontale|Liggend|Paisagem|Horizontal
+Page setup...|Seite einrichten...|Mise en page...|Imposta pagina...|Pagina-instelling...|Configurar página...|Configurar página...
+Layout|Layout|Mise en page|Layout|Indeling|Esquema|Diseño
+Text color|Textfarbe|Couleur du texte|Colore del testo|Tekstkleur|Cor do texto|Color del texto
+Column width|Spaltenbreite|Largeur de colonne|Larghezza colonna|Kolombreedte|Largura da coluna|Ancho de columna
+Width in centimetres:|Breite in Zentimetern:|Largeur en centimètres :|Larghezza in centimetri:|Breedte in centimeters:|Largura em centímetros:|Ancho en centímetros:
+Insert image|Bild einfügen|Insérer une image|Inserisci immagine|Afbeelding invoegen|Inserir imagem|Insertar imagen
+Images (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;All files (*)|Bilder (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Alle Dateien (*)|Images (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Tous les fichiers (*)|Immagini (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Tutti i file (*)|Afbeeldingen (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Alle bestanden (*)|Imagens (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Todos os ficheiros (*)|Imágenes (*.bmp *.gif *.jpg *.jpeg *.png *.svg *.tif *.tiff *.webp);;Todos los archivos (*)
+The image file is larger than 100 MiB.|Die Bilddatei ist größer als 100 MiB.|Le fichier image dépasse 100 Mio.|Il file immagine supera i 100 MiB.|Het afbeeldingsbestand is groter dan 100 MiB.|O ficheiro de imagem é maior que 100 MiB.|El archivo de imagen supera los 100 MiB.
+The image could not be read:\n%1|Das Bild konnte nicht gelesen werden:\n%1|L'image n'a pas pu être lue :\n%1|Impossibile leggere l'immagine:\n%1|De afbeelding kon niet worden gelezen:\n%1|Não foi possível ler a imagem:\n%1|No se pudo leer la imagen:\n%1
+Click an image first.|Klicken Sie zuerst auf ein Bild.|Cliquez d'abord sur une image.|Fai prima clic su un'immagine.|Klik eerst op een afbeelding.|Clique primeiro numa imagem.|Haga clic primero en una imagen.
+(empty heading)|(leere Überschrift)|(titre vide)|(titolo vuoto)|(lege kop)|(título vazio)|(título vacío)
+The document has no headings. Apply a heading style first.|Das Dokument hat keine Überschriften. Wenden Sie zuerst eine Überschriftenvorlage an.|Le document ne contient aucun titre. Appliquez d'abord un style de titre.|Il documento non contiene titoli. Applica prima uno stile di titolo.|Het document bevat geen koppen. Pas eerst een kopstijl toe.|O documento não tem títulos. Aplique primeiro um estilo de título.|El documento no tiene títulos. Aplique primero un estilo de título.
+%1 %|%1 %|%1 %|%1 %|%1 %|%1 %|%1 %
+Lines: %1|Zeilen: %1|Lignes : %1|Righe: %1|Regels: %1|Linhas: %1|Líneas: %1
+Characters: %1|Zeichen: %1|Caractères : %1|Caratteri: %1|Tekens: %1|Caracteres: %1|Caracteres: %1
+Plain text|Nur Text|Texte brut|Testo semplice|Platte tekst|Texto simples|Texto sin formato
+Words: %1|Wörter: %1|Mots : %1|Parole: %1|Woorden: %1|Palavras: %1|Palabras: %1
+Level %1: %2|Ebene %1: %2|Niveau %1 : %2|Livello %1: %2|Niveau %1: %2|Nível %1: %2|Nivel %1: %2
+No heading|Keine Überschrift|Aucun titre|Nessun titolo|Geen kop|Sem título|Sin título
+Page %1 of %2|Seite %1 von %2|Page %1 sur %2|Pagina %1 di %2|Pagina %1 van %2|Página %1 de %2|Página %1 de %2
+Untitled|Unbenannt|Sans titre|Senza titolo|Naamloos|Sem título|Sin título
+%1[*] - WordSpace|%1[*] - WordSpace|%1[*] - WordSpace|%1[*] - WordSpace|%1[*] - WordSpace|%1[*] - WordSpace|%1[*] - WordSpace
+Unsaved changes|Nicht gespeicherte Änderungen|Modifications non enregistrées|Modifiche non salvate|Niet-opgeslagen wijzigingen|Alterações não guardadas|Cambios sin guardar
+Do you want to save the changes to \"%1\"?|Möchten Sie die Änderungen an „%1“ speichern?|Voulez-vous enregistrer les modifications de « %1 » ?|Salvare le modifiche a "%1"?|Wilt u de wijzigingen in "%1" opslaan?|Pretende guardar as alterações a "%1"?|¿Desea guardar los cambios de "%1"?
+Open document|Dokument öffnen|Ouvrir un document|Apri documento|Document openen|Abrir documento|Abrir documento
+Open failed|Öffnen fehlgeschlagen|Échec de l'ouverture|Apertura non riuscita|Openen mislukt|Falha ao abrir|Error al abrir
+Could not open \"%1\":\n%2|Die Datei „%1“ konnte nicht geöffnet werden:\n%2|Impossible d'ouvrir « %1 » :\n%2|Impossibile aprire "%1":\n%2|"%1" kon niet worden geopend:\n%2|Não foi possível abrir "%1":\n%2|No se pudo abrir "%1":\n%2
+Source code (%1)|Quellcode (%1)|Code source (%1)|Codice sorgente (%1)|Broncode (%1)|Código-fonte (%1)|Código fuente (%1)
+All files (*)|Alle Dateien (*)|Tous les fichiers (*)|Tutti i file (*)|Alle bestanden (*)|Todos os ficheiros (*)|Todos los archivos (*)
+Save document as|Dokument speichern unter|Enregistrer le document sous|Salva documento come|Document opslaan als|Guardar documento como|Guardar documento como
+Save failed|Speichern fehlgeschlagen|Échec de l'enregistrement|Salvataggio non riuscito|Opslaan mislukt|Falha ao guardar|Error al guardar
+Source code cannot be saved as a WordSpace or OpenDocument file.|Quellcode kann nicht als WordSpace- oder OpenDocument-Datei gespeichert werden.|Le code source ne peut pas être enregistré comme fichier WordSpace ou OpenDocument.|Il codice sorgente non può essere salvato come file WordSpace o OpenDocument.|Broncode kan niet als WordSpace- of OpenDocument-bestand worden opgeslagen.|O código-fonte não pode ser guardado como ficheiro WordSpace ou OpenDocument.|El código fuente no se puede guardar como archivo WordSpace u OpenDocument.
+Could not save \"%1\":\n%2|Die Datei „%1“ konnte nicht gespeichert werden:\n%2|Impossible d'enregistrer « %1 » :\n%2|Impossibile salvare "%1":\n%2|"%1" kon niet worden opgeslagen:\n%2|Não foi possível guardar "%1":\n%2|No se pudo guardar "%1":\n%2
+Document saved|Dokument gespeichert|Document enregistré|Documento salvato|Document opgeslagen|Documento guardado|Documento guardado
+Formatting will be lost|Formatierung geht verloren|La mise en forme sera perdue|La formattazione andrà persa|Opmaak gaat verloren|A formatação será perdida|Se perderá el formato
+This document contains formatting that plain text cannot store. Save it anyway?|Dieses Dokument enthält Formatierungen, die Nur-Text nicht speichern kann. Trotzdem speichern?|Ce document contient une mise en forme que le texte brut ne peut pas stocker. Enregistrer quand même ?|Questo documento contiene formattazione che il testo semplice non può memorizzare. Salvare comunque?|Dit document bevat opmaak die platte tekst niet kan opslaan. Toch opslaan?|Este documento contém formatação que o texto simples não consegue guardar. Guardar mesmo assim?|Este documento contiene formato que el texto sin formato no puede almacenar. ¿Guardar de todos modos?
+Export as PDF|Als PDF exportieren|Exporter en PDF|Esporta come PDF|Exporteren als PDF|Exportar como PDF|Exportar como PDF
+PDF document (*.pdf)|PDF-Dokument (*.pdf)|Document PDF (*.pdf)|Documento PDF (*.pdf)|PDF-document (*.pdf)|Documento PDF (*.pdf)|Documento PDF (*.pdf)
+PDF exported|PDF exportiert|PDF exporté|PDF esportato|PDF geëxporteerd|PDF exportado|PDF exportado
+WordSpace %1\n\nPart of PAD Office.\nLicensed under the GNU General Public License v3 or later.|WordSpace %1\n\nTeil von PAD Office.\nLizenziert unter der GNU General Public License, Version 3 oder neuer.|WordSpace %1\n\nFait partie de PAD Office.\nSous licence GNU General Public License v3 ou ultérieure.|WordSpace %1\n\nParte di PAD Office.\nRilasciato con licenza GNU General Public License v3 o successiva.|WordSpace %1\n\nOnderdeel van PAD Office.\nGelicentieerd onder de GNU General Public License v3 of hoger.|WordSpace %1\n\nParte do PAD Office.\nLicenciado sob a GNU General Public License v3 ou posterior.|WordSpace %1\n\nParte de PAD Office.\nLicenciado bajo la GNU General Public License v3 o posterior.
+Page setup|Seite einrichten|Mise en page|Imposta pagina|Pagina-instelling|Configurar página|Configurar página
+Custom|Benutzerdefiniert|Personnalisé|Personalizzato|Aangepast|Personalizado|Personalizado
+Paper size:|Papierformat:|Format du papier :|Dimensione carta:|Papierformaat:|Tamanho do papel:|Tamaño del papel:
+Width:|Breite:|Largeur :|Larghezza:|Breedte:|Largura:|Ancho:
+Height:|Höhe:|Hauteur :|Altezza:|Hoogte:|Altura:|Alto:
+Orientation:|Ausrichtung:|Orientation :|Orientamento:|Afdrukstand:|Orientação:|Orientación:
+Paper|Papier|Papier|Carta|Papier|Papel|Papel
+Narrow|Schmal|Étroites|Stretti|Smal|Estreitas|Estrechos
+Medium|Mittel|Moyennes|Medi|Gemiddeld|Médias|Moderados
+Wide|Breit|Larges|Larghi|Breed|Largas|Anchos
+Preset:|Vorgabe:|Préréglage :|Predefinito:|Voorinstelling:|Predefinição:|Preajuste:
+Top:|Oben:|Haut :|Alto:|Boven:|Superior:|Superior:
+Bottom:|Unten:|Bas :|Basso:|Onder:|Inferior:|Inferior:
+Left:|Links:|Gauche :|Sinistra:|Links:|Esquerda:|Izquierda:
+Right:|Rechts:|Droite :|Destra:|Rechts:|Direita:|Derecha:
+Margins|Ränder|Marges|Margini|Marges|Margens|Márgenes
+Settings|Einstellungen|Paramètres|Impostazioni|Instellingen|Definições|Configuración
+System default|Systemstandard|Valeur du système|Predefinito di sistema|Systeemstandaard|Predefinição do sistema|Predeterminado del sistema
+Follow system|System folgen|Suivre le système|Segui il sistema|Systeem volgen|Seguir o sistema|Seguir el sistema
+Dark|Dunkel|Sombre|Scuro|Donker|Escuro|Oscuro
+Light|Hell|Clair|Chiaro|Licht|Claro|Claro
+WordSpace document (.txtp)|WordSpace-Dokument (.txtp)|Document WordSpace (.txtp)|Documento WordSpace (.txtp)|WordSpace-document (.txtp)|Documento WordSpace (.txtp)|Documento WordSpace (.txtp)
+OpenDocument Text (.odt)|OpenDocument-Text (.odt)|Texte OpenDocument (.odt)|Testo OpenDocument (.odt)|OpenDocument-tekst (.odt)|Texto OpenDocument (.odt)|Texto OpenDocument (.odt)
+Automatic (platform default)|Automatisch (Plattformstandard)|Automatique (par défaut de la plateforme)|Automatico (predefinito della piattaforma)|Automatisch (platformstandaard)|Automático (predefinição da plataforma)|Automático (predeterminado de la plataforma)
+Unix (LF)|Unix (LF)|Unix (LF)|Unix (LF)|Unix (LF)|Unix (LF)|Unix (LF)
+Windows (CRLF)|Windows (CRLF)|Windows (CRLF)|Windows (CRLF)|Windows (CRLF)|Windows (CRLF)|Windows (CRLF)
+Interface language:|Oberflächensprache:|Langue de l'interface :|Lingua dell'interfaccia:|Interfacetaal:|Idioma da interface:|Idioma de la interfaz:
+Appearance:|Darstellung:|Apparence :|Aspetto:|Weergave:|Aspeto:|Apariencia:
+Default file format:|Standard-Dateiformat:|Format de fichier par défaut :|Formato file predefinito:|Standaardbestandsformaat:|Formato de ficheiro predefinido:|Formato de archivo predeterminado:
+Line endings for plain text:|Zeilenenden für Nur-Text:|Fins de ligne pour le texte brut :|Fine riga per il testo semplice:|Regeleinden voor platte tekst:|Fins de linha para texto simples:|Finales de línea para texto sin formato:
+PDF version for export:|PDF-Version für den Export:|Version PDF pour l'export :|Versione PDF per l'esportazione:|PDF-versie voor export:|Versão PDF para exportação:|Versión de PDF para exportar:
+Language changed|Sprache geändert|Langue modifiée|Lingua modificata|Taal gewijzigd|Idioma alterado|Idioma cambiado
+The new interface language takes effect after restarting WordSpace.|Die neue Oberflächensprache wird nach einem Neustart von WordSpace wirksam.|La nouvelle langue de l'interface sera appliquée après le redémarrage de WordSpace.|La nuova lingua dell'interfaccia sarà attiva dopo il riavvio di WordSpace.|De nieuwe interfacetaal wordt van kracht na het herstarten van WordSpace.|O novo idioma da interface entra em vigor após reiniciar o WordSpace.|El nuevo idioma de la interfaz se aplicará tras reiniciar WordSpace.
+@Qt@OK|OK|OK|OK|OK|OK|Aceptar
+@Qt@Cancel|Abbrechen|Annuler|Annulla|Annuleren|Cancelar|Cancelar
+@Qt@Save|Speichern|Enregistrer|Salva|Opslaan|Guardar|Guardar
+@Qt@Discard|Verwerfen|Ne pas enregistrer|Scarta|Verwerpen|Rejeitar|Descartar
+@Qt@Open|Öffnen|Ouvrir|Apri|Openen|Abrir|Abrir
+@Qt@Yes|Ja|Oui|Sì|Ja|Sim|Sí
+@Qt@No|Nein|Non|No|Nee|Não|No
+@Qt@Close|Schließen|Fermer|Chiudi|Sluiten|Fechar|Cerrar
+@Qt@Apply|Übernehmen|Appliquer|Applica|Toepassen|Aplicar|Aplicar
+@Qt@Reset|Zurücksetzen|Réinitialiser|Reimposta|Herstellen|Repor|Restablecer
+@Qt@Help|Hilfe|Aide|Aiuto|Help|Ajuda|Ayuda
+@Qt@Retry|Wiederholen|Réessayer|Riprova|Opnieuw proberen|Repetir|Reintentar
+@Qt@Ignore|Ignorieren|Ignorer|Ignora|Negeren|Ignorar|Ignorar
+@Qt@Abort|Abbrechen|Abandonner|Interrompi|Afbreken|Abortar|Abortar
+Editing:|Bearbeiten:|Modification :|Modifica:|Bewerken:|A editar:|Editando:
+Page number|Seitenzahl|Numéro de page|Numero di pagina|Paginanummer|Número de página|Número de página
+Options...|Optionen...|Options...|Opzioni...|Opties...|Opções...|Opciones...
+Header|Kopfzeile|En-tête|Intestazione|Koptekst|Cabeçalho|Encabezado
+Footer|Fußzeile|Pied de page|Piè di pagina|Voettekst|Rodapé|Pie de página
+First page header|Kopfzeile der ersten Seite|En-tête de la première page|Intestazione della prima pagina|Koptekst eerste pagina|Cabeçalho da primeira página|Encabezado de la primera página
+First page footer|Fußzeile der ersten Seite|Pied de page de la première page|Piè di pagina della prima pagina|Voettekst eerste pagina|Rodapé da primeira página|Pie de página de la primera página
+Even pages header|Kopfzeile gerader Seiten|En-tête des pages paires|Intestazione delle pagine pari|Koptekst even pagina's|Cabeçalho das páginas pares|Encabezado de páginas pares
+Even pages footer|Fußzeile gerader Seiten|Pied de page des pages paires|Piè di pagina delle pagine pari|Voettekst even pagina's|Rodapé das páginas pares|Pie de página de páginas pares
+The PDF file could not be written.|Die PDF-Datei konnte nicht geschrieben werden.|Le fichier PDF n'a pas pu être écrit.|Impossibile scrivere il file PDF.|Het PDF-bestand kon niet worden geschreven.|Não foi possível escrever o ficheiro PDF.|No se pudo escribir el archivo PDF.
+Header and footer options|Optionen für Kopf- und Fußzeile|Options de l'en-tête et du pied de page|Opzioni di intestazione e piè di pagina|Opties voor koptekst en voettekst|Opções de cabeçalho e rodapé|Opciones de encabezado y pie de página
+Different first page|Erste Seite anders|Première page différente|Prima pagina diversa|Eerste pagina anders|Primeira página diferente|Primera página diferente
+Different odd and even pages|Gerade und ungerade Seiten unterschiedlich|Pages paires et impaires différentes|Pagine pari e dispari diverse|Even en oneven pagina's verschillend|Páginas pares e ímpares diferentes|Páginas pares e impares diferentes
+Page number format:|Format der Seitenzahl:|Format du numéro de page :|Formato del numero di pagina:|Formaat van het paginanummer:|Formato do número de página:|Formato del número de página:
+Close|Schließen|Fermer|Chiudi|Sluiten|Fechar|Cerrar
+Footnote|Fußnote|Note de bas de page|Nota a piè di pagina|Voetnoot|Nota de rodapé|Nota al pie
+Endnote|Endnote|Note de fin|Nota di chiusura|Eindnoot|Nota de fim|Nota al final
+Note numbering...|Nummerierung der Noten...|Numérotation des notes...|Numerazione delle note...|Nummering van noten...|Numeração das notas...|Numeración de notas...
+Footnote %1|Fußnote %1|Note de bas de page %1|Nota a piè di pagina %1|Voetnoot %1|Nota de rodapé %1|Nota al pie %1
+Endnote %1|Endnote %1|Note de fin %1|Nota di chiusura %1|Eindnoot %1|Nota de fim %1|Nota al final %1
+Endnotes|Endnoten|Notes de fin|Note di chiusura|Eindnoten|Notas de fim|Notas al final
+There are too many notes.|Es gibt zu viele Noten.|Il y a trop de notes.|Ci sono troppe note.|Er zijn te veel noten.|Há demasiadas notas.|Hay demasiadas notas.
+Note numbering|Nummerierung der Noten|Numérotation des notes|Numerazione delle note|Nummering van noten|Numeração das notas|Numeración de notas
+Footnotes:|Fußnoten:|Notes de bas de page :|Note a piè di pagina:|Voetnoten:|Notas de rodapé:|Notas al pie:
+Endnotes:|Endnoten:|Notes de fin :|Note di chiusura:|Eindnoten:|Notas de fim:|Notas al final:
+Row height...|Zeilenhöhe...|Hauteur de ligne...|Altezza riga...|Rijhoogte...|Altura da linha...|Alto de fila...
+Row height|Zeilenhöhe|Hauteur de ligne|Altezza riga|Rijhoogte|Altura da linha|Alto de fila
+Height in centimetres:|Höhe in Zentimetern:|Hauteur en centimètres :|Altezza in centimetri:|Hoogte in centimeters:|Altura em centímetros:|Alto en centímetros:
+Export table...|Tabelle exportieren...|Exporter le tableau...|Esporta tabella...|Tabel exporteren...|Exportar tabela...|Exportar tabla...
+Export table|Tabelle exportieren|Exporter le tableau|Esporta tabella|Tabel exporteren|Exportar tabela|Exportar tabla
+Table exported|Tabelle exportiert|Tableau exporté|Tabella esportata|Tabel geëxporteerd|Tabela exportada|Tabla exportada
+CSV file (*.csv);;Excel workbook (*.xlsx);;OpenDocument spreadsheet (*.ods)|CSV-Datei (*.csv);;Excel-Arbeitsmappe (*.xlsx);;OpenDocument-Tabelle (*.ods)|Fichier CSV (*.csv);;Classeur Excel (*.xlsx);;Feuille de calcul OpenDocument (*.ods)|File CSV (*.csv);;Cartella di lavoro Excel (*.xlsx);;Foglio di calcolo OpenDocument (*.ods)|CSV-bestand (*.csv);;Excel-werkmap (*.xlsx);;OpenDocument-spreadsheet (*.ods)|Ficheiro CSV (*.csv);;Livro do Excel (*.xlsx);;Folha de cálculo OpenDocument (*.ods)|Archivo CSV (*.csv);;Libro de Excel (*.xlsx);;Hoja de cálculo OpenDocument (*.ods)
+The table is empty.|Die Tabelle ist leer.|Le tableau est vide.|La tabella è vuota.|De tabel is leeg.|A tabela está vazia.|La tabla está vacía.
+This file format is not supported for tables.|Dieses Dateiformat wird für Tabellen nicht unterstützt.|Ce format de fichier n'est pas pris en charge pour les tableaux.|Questo formato di file non è supportato per le tabelle.|Dit bestandsformaat wordt niet ondersteund voor tabellen.|Este formato de ficheiro não é suportado para tabelas.|Este formato de archivo no es compatible con las tablas.
+The file does not exist or is not a regular file.|Die Datei existiert nicht oder ist keine reguläre Datei.|Le fichier n'existe pas ou n'est pas un fichier normal.|Il file non esiste o non è un file normale.|Het bestand bestaat niet of is geen gewoon bestand.|O ficheiro não existe ou não é um ficheiro normal.|El archivo no existe o no es un archivo normal.
+The file is larger than the supported limit of 64 MiB.|Die Datei ist größer als die unterstützte Grenze von 64 MiB.|Le fichier dépasse la limite prise en charge de 64 Mio.|Il file supera il limite supportato di 64 MiB.|Het bestand is groter dan de ondersteunde limiet van 64 MiB.|O ficheiro excede o limite suportado de 64 MiB.|El archivo supera el límite admitido de 64 MiB.
+The document contains too much image data.|Das Dokument enthält zu viele Bilddaten.|Le document contient trop de données d'image.|Il documento contiene troppi dati di immagine.|Het document bevat te veel afbeeldingsgegevens.|O documento contém demasiados dados de imagem.|El documento contiene demasiados datos de imagen.
+A table in the document has an invalid size.|Eine Tabelle im Dokument hat eine ungültige Größe.|Un tableau du document a une taille non valide.|Una tabella nel documento ha una dimensione non valida.|Een tabel in het document heeft een ongeldige grootte.|Uma tabela no documento tem um tamanho inválido.|Una tabla del documento tiene un tamaño no válido.
+The file is not a valid WordSpace document.|Die Datei ist kein gültiges WordSpace-Dokument.|Le fichier n'est pas un document WordSpace valide.|Il file non è un documento WordSpace valido.|Het bestand is geen geldig WordSpace-document.|O ficheiro não é um documento WordSpace válido.|El archivo no es un documento WordSpace válido.
+This document uses a format version that this program does not understand.|Dieses Dokument verwendet eine Formatversion, die dieses Programm nicht versteht.|Ce document utilise une version de format que ce programme ne comprend pas.|Questo documento usa una versione del formato che questo programma non comprende.|Dit document gebruikt een formaatversie die dit programma niet begrijpt.|Este documento usa uma versão de formato que este programa não compreende.|Este documento usa una versión de formato que este programa no entiende.
+The OpenDocument file could not be written.|Die OpenDocument-Datei konnte nicht geschrieben werden.|Le fichier OpenDocument n'a pas pu être écrit.|Impossibile scrivere il file OpenDocument.|Het OpenDocument-bestand kon niet worden geschreven.|Não foi possível escrever o ficheiro OpenDocument.|No se pudo escribir el archivo OpenDocument.
+The file is not valid UTF-8 text and cannot be edited safely.|Die Datei ist kein gültiger UTF-8-Text und kann nicht sicher bearbeitet werden.|Le fichier n'est pas un texte UTF-8 valide et ne peut pas être modifié en toute sécurité.|Il file non è un testo UTF-8 valido e non può essere modificato in sicurezza.|Het bestand is geen geldige UTF-8-tekst en kan niet veilig worden bewerkt.|O ficheiro não é texto UTF-8 válido e não pode ser editado com segurança.|El archivo no es texto UTF-8 válido y no se puede editar con seguridad.
+Opening OpenDocument files is not supported in WordSpace 0.1.0 yet.|Das Öffnen von OpenDocument-Dateien wird in WordSpace 0.1.0 noch nicht unterstützt.|L'ouverture de fichiers OpenDocument n'est pas encore prise en charge dans WordSpace 0.1.0.|L'apertura di file OpenDocument non è ancora supportata in WordSpace 0.1.0.|Het openen van OpenDocument-bestanden wordt in WordSpace 0.1.0 nog niet ondersteund.|A abertura de ficheiros OpenDocument ainda não é suportada no WordSpace 0.1.0.|La apertura de archivos OpenDocument aún no es compatible con WordSpace 0.1.0.
+Small caps|Kapitälchen|Petites capitales|Maiuscoletto|Kleinkapitaal|Versaletes|Versalitas
+Superscript|Hochgestellt|Exposant|Apice|Superscript|Sobrescrito|Superíndice
+Subscript|Tiefgestellt|Indice|Pedice|Subscript|Subscrito|Subíndice
+Kerning|Unterschneidung|Crénage|Crenatura|Kerning|Kerning|Interletraje
+Character spacing...|Zeichenabstand...|Espacement des caractères...|Spaziatura caratteri...|Letterafstand...|Espaçamento entre caracteres...|Espaciado entre caracteres...
+Character spacing|Zeichenabstand|Espacement des caractères|Spaziatura caratteri|Letterafstand|Espaçamento entre caracteres|Espaciado entre caracteres
+Spacing in percent:|Abstand in Prozent:|Espacement en pourcentage :|Spaziatura in percentuale:|Afstand in procenten:|Espaçamento em percentagem:|Espaciado en porcentaje:
+Shape...|Form...|Forme...|Forma...|Vorm...|Forma...|Forma...
+Insert shape|Form einfügen|Insérer une forme|Inserisci forma|Vorm invoegen|Inserir forma|Insertar forma
+Rectangle|Rechteck|Rectangle|Rettangolo|Rechthoek|Retângulo|Rectángulo
+Rounded rectangle|Abgerundetes Rechteck|Rectangle arrondi|Rettangolo arrotondato|Afgeronde rechthoek|Retângulo arredondado|Rectángulo redondeado
+Ellipse|Ellipse|Ellipse|Ellisse|Ellips|Elipse|Elipse
+Triangle|Dreieck|Triangle|Triangolo|Driehoek|Triângulo|Triángulo
+Diamond|Raute|Losange|Rombo|Ruit|Losango|Rombo
+Star|Stern|Étoile|Stella|Ster|Estrela|Estrella
+Arrow|Pfeil|Flèche|Freccia|Pijl|Seta|Flecha
+ cm| cm| cm| cm| cm| cm| cm
+ pt| pt| pt| pt| pt| pt| pt
+Fill the shape|Form füllen|Remplir la forme|Riempi la forma|Vorm vullen|Preencher a forma|Rellenar la forma
+Shape:|Form:|Forme :|Forma:|Vorm:|Forma:|Forma:
+Outline color:|Konturfarbe:|Couleur du contour :|Colore del contorno:|Contourkleur:|Cor do contorno:|Color del contorno:
+Outline width:|Konturbreite:|Épaisseur du contour :|Spessore del contorno:|Contourdikte:|Espessura do contorno:|Grosor del contorno:
+Choose color|Farbe wählen|Choisir une couleur|Scegli colore|Kleur kiezen|Escolher cor|Elegir color
+Word document (*.docx)|Word-Dokument (*.docx)|Document Word (*.docx)|Documento Word (*.docx)|Word-document (*.docx)|Documento do Word (*.docx)|Documento de Word (*.docx)
+The Word document is damaged or uses unsupported features.|Das Word-Dokument ist beschädigt oder verwendet nicht unterstützte Funktionen.|Le document Word est endommagé ou utilise des fonctions non prises en charge.|Il documento Word è danneggiato o usa funzioni non supportate.|Het Word-document is beschadigd of gebruikt niet-ondersteunde functies.|O documento do Word está danificado ou usa recursos não suportados.|El documento de Word está dañado o usa funciones no compatibles.
+The Word document could not be created.|Das Word-Dokument konnte nicht erstellt werden.|Le document Word n’a pas pu être créé.|Impossibile creare il documento Word.|Het Word-document kon niet worden gemaakt.|Não foi possível criar o documento do Word.|No se pudo crear el documento de Word.
+More styles|Weitere Formatvorlagen|Plus de styles|Altri stili|Meer stijlen|Mais estilos|Más estilos
+Zoom in|Vergrößern|Zoom avant|Aumenta zoom|Inzoomen|Ampliar|Acercar
+Zoom out|Verkleinern|Zoom arrière|Riduci zoom|Uitzoomen|Reduzir|Alejar
+100 %|100 %|100 %|100 %|100 %|100 %|100 %
+Clipboard|Zwischenablage|Presse-papiers|Appunti|Klembord|Área de Transferência|Portapapeles
+Font|Schriftart|Police|Carattere|Lettertype|Tipo de letra|Fuente
+Line spacing|Zeilenabstand|Interligne|Interlinea|Regelafstand|Espaçamento entre linhas|Interlineado
+Paragraph|Absatz|Paragraphe|Paragrafo|Alinea|Parágrafo|Párrafo
+Styles|Formatvorlagen|Styles|Stili|Stijlen|Estilos|Estilos
+Views|Ansichten|Affichages|Visualizzazioni|Weergaven|Vistas|Vistas
+Zoom|Zoom|Zoom|Zoom|Zoom|Zoom|Zoom
+Tables|Tabellen|Tableaux|Tabelle|Tabellen|Tabelas|Tablas
+Illustrations|Illustrationen|Illustrations|Illustrazioni|Illustraties|Ilustrações|Ilustraciones
+Header and footer|Kopf- und Fußzeile|En-tête et pied de page|Intestazione e piè di pagina|Koptekst en voettekst|Cabeçalho e rodapé|Encabezado y pie de página
+Footnotes|Fußnoten|Notes de bas de page|Note a piè di pagina|Voetnoten|Notas de rodapé|Notas al pie
+References|Referenzen|Références|Riferimenti|Verwijzingen|Referências|Referencias
+Arrange|Anordnen|Organiser|Disponi|Schikken|Organizar|Organizar
+Size|Format|Taille|Dimensioni|Formaat|Tamanho|Tamaño
+Rows and columns|Zeilen und Spalten|Lignes et colonnes|Righe e colonne|Rijen en kolommen|Linhas e colunas|Filas y columnas
+Merge|Zusammenführen|Fusionner|Unisci|Samenvoegen|Unir|Combinar
+Cell size|Zellengröße|Taille de cellule|Dimensioni cella|Celgrootte|Tamanho da célula|Tamaño de celda
+Borders and shading|Rahmen und Schattierung|Bordures et trame|Bordi e sfondo|Randen en arcering|Limites e sombreado|Bordes y sombreado
+Data|Daten|Données|Dati|Gegevens|Dados|Datos
+Picture|Bild|Image|Immagine|Afbeelding|Imagem|Imagen
+Orientation|Ausrichtung|Orientation|Orientamento|Afdrukstand|Orientação|Orientación
+Space before|Abstand vor|Espacement avant|Spaziatura prima|Ruimte voor|Espaço antes|Espacio anterior
+Space after|Abstand nach|Espacement après|Spaziatura dopo|Ruimte na|Espaço depois|Espacio posterior
+Back|Zurück|Retour|Indietro|Terug|Voltar|Volver
+Welcome to WordSpace|Willkommen bei WordSpace|Bienvenue dans WordSpace|Benvenuto in WordSpace|Welkom bij WordSpace|Bem-vindo ao WordSpace|Bienvenido a WordSpace
+Blank document|Leeres Dokument|Document vierge|Documento vuoto|Leeg document|Documento em branco|Documento en blanco
+Recent|Zuletzt verwendet|Récent|Recenti|Recent|Recentes|Recientes
+No recently opened documents.|Noch keine Dokumente geöffnet.|Aucun document ouvert récemment.|Nessun documento aperto di recente.|Geen recent geopende documenten.|Nenhum documento aberto recentemente.|No hay documentos abiertos recientemente.
+Expand the ribbon|Menüband einblenden|Afficher le ruban|Espandi la barra multifunzione|Lint uitvouwen|Expandir o friso|Expandir la cinta de opciones
+Collapse the ribbon|Menüband ausblenden|Réduire le ruban|Comprimi la barra multifunzione|Lint samenvouwen|Fechar o friso|Contraer la cinta de opciones
+Picture size|Größe|Taille|Dimensioni|Grootte|Tamanho|Tamaño
+Advanced|Erweitert|Paramètres avancés|Avanzate|Geavanceerd|Avançado|Avanzado
+All (with historical and discretionary)|Alle (mit historischen und bedingten)|Toutes (avec historiques et facultatives)|Tutte (con storiche e discrezionali)|Alle (met historische en optionele)|Todas (com históricas e discricionárias)|Todas (con históricas y discrecionales)
+All capitals|Großbuchstaben|Majuscules|Tutto maiuscolo|Hoofdletters|Maiúsculas|Mayúsculas
+All lowercase|Kleinbuchstaben|Minuscules|Tutto minuscolo|Kleine letters|Minúsculas|Minúsculas
+As the font defines|Wie in der Schriftart festgelegt|Comme défini par la police|Come definito dal carattere|Zoals het lettertype bepaalt|Como definido pelo tipo de letra|Como define la fuente
+As typed|Wie eingegeben|Comme saisi|Come digitato|Zoals getypt|Como digitado|Como se escribió
+Capitalization:|Groß-/Kleinschreibung:|Casse :|Maiuscole/minuscole:|Hoofdlettergebruik:|Maiúsculas/minúsculas:|Mayúsculas y minúsculas:
+Capitalize each word|Jedes Wort großschreiben|Majuscule à chaque mot|Iniziali maiuscole|Elk woord met hoofdletter|Primeira letra de cada palavra em maiúscula|Primera letra de cada palabra en mayúscula
+Case-sensitive forms|Formen für Großbuchstaben|Formes sensibles à la casse|Forme sensibili alle maiuscole|Hoofdlettergevoelige vormen|Formas sensíveis a maiúsculas|Formas sensibles a mayúsculas
+Contextual alternates|Kontextbezogene Alternativen|Variantes contextuelles|Alternative contestuali|Contextuele alternatieven|Alternativas contextuais|Alternativas contextuales
+Dash dot dot|Strich-Punkt-Punkt|Tiret point point|Tratto punto punto|Streep-punt-punt|Traço ponto ponto|Raya punto punto
+Dash dot|Strich-Punkt|Tiret point|Tratto punto|Streep-punt|Traço ponto|Raya punto
+Dashed|Gestrichelt|Tirets|Tratteggiato|Gestreept|Tracejado|Discontinuo
+Default|Standard|Par défaut|Predefinito|Standaard|Padrão|Predeterminado
+Dotted|Gepunktet|Pointillé|Punteggiato|Gestippeld|Pontilhado|Punteado
+Effects|Effekte|Effets|Effetti|Effecten|Efeitos|Efectos
+Fractions|Brüche|Fractions|Frazioni|Breuken|Frações|Fracciones
+Ligatures:|Ligaturen:|Ligatures :|Legature:|Ligaturen:|Ligaduras:|Ligaduras:
+Lining|Versalziffern|Alignés|Allineati|Kapitaalcijfers|Alinhados|Alineados
+None|Keine|Aucun|Nessuno|Geen|Nenhum|Ninguno
+Number forms:|Ziffernformen:|Formes des chiffres :|Forme dei numeri:|Cijfervormen:|Formas dos números:|Formas de números:
+Number spacing:|Ziffernabstand:|Espacement des chiffres :|Spaziatura dei numeri:|Cijferafstand:|Espaçamento dos números:|Espaciado de números:
+Office affords fine 1234567890 ½ 1st|Offizielle Auffahrt fein 1234567890 ½ 1.|Officier affiné 1234567890 ½ 1er|Ufficio affine 1234567890 ½ 1º|Officieel affiche fijn 1234567890 ½ 1e|Oficina afinada 1234567890 ½ 1º|Oficina afinada 1234567890 ½ 1.º
+Old-style|Mediävalziffern|Elzéviriens|Old-style|Mediaeval|Estilo antigo|Estilo antiguo
+Only fonts that contain a feature can show it.|Nur Schriftarten, die eine Funktion enthalten, können sie anzeigen.|Seules les polices qui contiennent une fonction peuvent l’afficher.|Solo i caratteri che contengono una funzione possono mostrarla.|Alleen lettertypen die een functie bevatten, kunnen die tonen.|Só os tipos de letra que contêm um recurso o podem mostrar.|Solo las fuentes que contienen una función pueden mostrarla.
+OpenType features need Qt 6.11 or newer.|OpenType-Funktionen benötigen Qt 6.11 oder neuer.|Les fonctions OpenType nécessitent Qt 6.11 ou plus récent.|Le funzioni OpenType richiedono Qt 6.11 o successivo.|OpenType-functies vereisen Qt 6.11 of nieuwer.|Os recursos OpenType precisam do Qt 6.11 ou mais recente.|Las funciones OpenType requieren Qt 6.11 o posterior.
+OpenType features|OpenType-Funktionen|Fonctions OpenType|Funzioni OpenType|OpenType-functies|Recursos OpenType|Funciones OpenType
+Ordinals|Ordinalzeichen|Ordinaux|Ordinali|Rangtelwoorden|Ordinais|Ordinales
+Outline (hollow letters)|Kontur (hohle Buchstaben)|Contour (lettres creuses)|Contorno (lettere vuote)|Omtrek (holle letters)|Contorno (letras ocas)|Contorno (letras huecas)
+Overline|Überstrichen|Surligné|Linea sopra|Bovenstreping|Sobrelinhado|Sobrerrayado
+Position:|Position:|Position :|Posizione:|Positie:|Posição:|Posición:
+Preview|Vorschau|Aperçu|Anteprima|Voorbeeld|Pré-visualização|Vista previa
+Proportional|Proportional|Proportionnel|Proporzionale|Proportioneel|Proporcional|Proporcional
+Raise or lower:|Höher- oder tieferstellen:|Élever ou abaisser :|Alza o abbassa:|Verhogen of verlagen:|Elevar ou baixar:|Elevar o bajar:
+Raises (positive) or lowers (negative) the text, in percent of the font height.|Stellt den Text höher (positiv) oder tiefer (negativ), in Prozent der Schrifthöhe.|Élève (positif) ou abaisse (négatif) le texte, en pourcentage de la hauteur de police.|Alza (positivo) o abbassa (negativo) il testo, in percentuale dell’altezza del carattere.|Verhoogt (positief) of verlaagt (negatief) de tekst, in procent van de letterhoogte.|Eleva (positivo) ou baixa (negativo) o texto, em percentagem da altura do tipo de letra.|Eleva (positivo) o baja (negativo) el texto, en porcentaje de la altura de la fuente.
+Scale:|Skalieren:|Échelle :|Scala:|Schaal:|Escala:|Escala:
+Single|Einfach|Simple|Singola|Enkel|Simples|Sencillo
+Slashed zero|Null mit Schrägstrich|Zéro barré|Zero barrato|Doorgestreepte nul|Zero cortado|Cero barrado
+Small capitals|Kapitälchen|Petites majuscules|Maiuscoletto|Kleinkapitalen|Versaletes|Versalitas
+Spacing:|Abstand:|Espacement :|Spaziatura:|Afstand:|Espaçamento:|Espaciado:
+Standard and contextual|Standard und kontextbezogen|Standard et contextuelles|Standard e contestuali|Standaard en contextueel|Padrão e contextuais|Estándar y contextuales
+Standard only|Nur Standard|Standard uniquement|Solo standard|Alleen standaard|Apenas padrão|Solo estándar
+Stylistic set:|Formatvorlagensatz:|Jeu stylistique :|Set stilistico:|Stijlset:|Conjunto estilístico:|Conjunto estilístico:
+Swashes|Zierbuchstaben|Lettres ornées|Lettere ornate|Sierletters|Letras ornamentadas|Letras ornamentales
+Tabular|Tabellarisch|Tabulaire|Tabellare|Tabelvorm|Tabular|Tabular
+Underline color|Farbe der Unterstreichung|Couleur du soulignement|Colore della sottolineatura|Kleur van onderstreping|Cor do sublinhado|Color del subrayado
+Underline color:|Farbe der Unterstreichung:|Couleur du soulignement :|Colore della sottolineatura:|Kleur van onderstreping:|Cor do sublinhado:|Color del subrayado:
+Underline:|Unterstreichung:|Soulignement :|Sottolineatura:|Onderstreping:|Sublinhado:|Subrayado:
+Wave|Wellenlinie|Vague|Onda|Golf|Onda|Onda
+Word spacing:|Wortabstand:|Espacement des mots :|Spaziatura parole:|Woordafstand:|Espaçamento entre palavras:|Espaciado entre palabras:
+Font...|Schriftart...|Police...|Carattere...|Lettertype...|Tipo de letra...|Fuente...
+Increase list level (Tab)|Listenebene erhöhen (Tab)|Augmenter le niveau de liste (Tab)|Aumenta livello elenco (Tab)|Lijstniveau verhogen (Tab)|Aumentar nível da lista (Tab)|Aumentar nivel de lista (Tab)
+Decrease list level (Shift+Tab)|Listenebene verringern (Umschalt+Tab)|Diminuer le niveau de liste (Maj+Tab)|Riduci livello elenco (Maiusc+Tab)|Lijstniveau verlagen (Shift+Tab)|Diminuir nível da lista (Shift+Tab)|Disminuir nivel de lista (Mayús+Tab)
+Multilevel list|Liste mit mehreren Ebenen|Liste à plusieurs niveaux|Elenco a più livelli|Lijst met meerdere niveaus|Lista de vários níveis|Lista multinivel
+Define new multilevel list|Neue Liste mit mehreren Ebenen definieren|Définir une nouvelle liste à plusieurs niveaux|Definisci nuovo elenco a più livelli|Nieuwe lijst met meerdere niveaus definiëren|Definir nova lista de vários níveis|Definir nueva lista multinivel
+Include numbers of higher levels (1.1)|Nummern der höheren Ebenen einbeziehen (1.1)|Inclure les numéros des niveaux supérieurs (1.1)|Includi i numeri dei livelli superiori (1.1)|Nummers van hogere niveaus opnemen (1.1)|Incluir números dos níveis superiores (1.1)|Incluir números de niveles superiores (1.1)
+Item|Eintrag|Élément|Voce|Item|Item|Elemento
+Level %1|Ebene %1|Niveau %1|Livello %1|Niveau %1|Nível %1|Nivel %1
+Number style:|Zahlenformat:|Style de numéro :|Stile numero:|Nummeringsstijl:|Estilo do número:|Estilo de número:
+Start at:|Beginnen mit:|Commencer à :|Inizia da:|Beginnen bij:|Começar em:|Iniciar en:
+Text after:|Text danach:|Texte après :|Testo dopo:|Tekst erna:|Texto depois:|Texto después:
+Text before:|Text davor:|Texte avant :|Testo prima:|Tekst ervoor:|Texto antes:|Texto antes:
+Continue numbering|Nummerierung fortsetzen|Continuer la numérotation|Continua numerazione|Nummering voortzetten|Continuar numeração|Continuar numeración
+Define new multilevel list...|Neue Liste mit mehreren Ebenen definieren...|Définir une nouvelle liste à plusieurs niveaux...|Definisci nuovo elenco a più livelli...|Nieuwe lijst met meerdere niveaus definiëren...|Definir nova lista de vários níveis...|Definir nueva lista multinivel...
+Number of this item:|Nummer dieses Eintrags:|Numéro de cet élément :|Numero di questa voce:|Nummer van dit item:|Número deste item:|Número de este elemento:
+Numbered headings (1 / 1.1 / 1.1.1)|Nummerierte Überschriften (1 / 1.1 / 1.1.1)|Titres numérotés (1 / 1.1 / 1.1.1)|Titoli numerati (1 / 1.1 / 1.1.1)|Genummerde koppen (1 / 1.1 / 1.1.1)|Títulos numerados (1 / 1.1 / 1.1.1)|Títulos numerados (1 / 1.1 / 1.1.1)
+Place the cursor in a multilevel list first.|Setzen Sie den Cursor zuerst in eine Liste mit mehreren Ebenen.|Placez d’abord le curseur dans une liste à plusieurs niveaux.|Posiziona prima il cursore in un elenco a più livelli.|Plaats de cursor eerst in een lijst met meerdere niveaus.|Coloque primeiro o cursor numa lista de vários níveis.|Coloque primero el cursor en una lista multinivel.
+Restart numbering|Neu nummerieren|Recommencer la numérotation|Ricomincia numerazione|Opnieuw nummeren|Reiniciar numeração|Reiniciar numeración
+Set numbering value|Nummerierungswert festlegen|Définir la valeur de numérotation|Imposta valore numerazione|Nummeringswaarde instellen|Definir valor de numeração|Establecer valor de numeración
+Set numbering value...|Nummerierungswert festlegen...|Définir la valeur de numérotation...|Imposta valore numerazione...|Nummeringswaarde instellen...|Definir valor de numeração...|Establecer valor de numeración...
+The headings are numbered.|Die Überschriften sind nummeriert.|Les titres sont numérotés.|I titoli sono numerati.|De koppen zijn genummerd.|Os títulos estão numerados.|Los títulos están numerados.
+The headings are no longer numbered.|Die Überschriften sind nicht mehr nummeriert.|Les titres ne sont plus numérotés.|I titoli non sono più numerati.|De koppen zijn niet meer genummerd.|Os títulos já não estão numerados.|Los títulos ya no están numerados.
+There is no list before this one to continue.|Vor dieser Liste gibt es keine Liste, die fortgesetzt werden kann.|Il n’y a pas de liste précédente à continuer.|Non c’è un elenco precedente da continuare.|Er is geen eerdere lijst om voort te zetten.|Não existe nenhuma lista anterior para continuar.|No hay ninguna lista anterior que continuar.
+Use WordSpace's own text layout|WordSpaces eigenen Textsatz verwenden|Utiliser la mise en page du texte propre à WordSpace|Usa l’impaginazione del testo di WordSpace|De eigen tekstopmaak van WordSpace gebruiken|Usar a composição de texto própria do WordSpace|Usar la composición de texto propia de WordSpace
+Needed for list symbols of your choice. Turn it off to use Qt's text layout if a document is displayed wrongly. Takes effect after a restart.|Nötig für frei wählbare Aufzählungszeichen. Schalten Sie ihn aus, um den Textsatz von Qt zu verwenden, falls ein Dokument falsch dargestellt wird. Wirkt nach einem Neustart.|Nécessaire pour les symboles de liste de votre choix. Désactivez-la pour utiliser la mise en page de Qt si un document s’affiche mal. Prend effet après un redémarrage.|Necessaria per simboli di elenco a scelta. Disattivala per usare l’impaginazione di Qt se un documento viene visualizzato male. Ha effetto dopo il riavvio.|Nodig voor lijstsymbolen naar keuze. Schakel uit om de tekstopmaak van Qt te gebruiken als een document verkeerd wordt weergegeven. Werkt na een herstart.|Necessária para símbolos de lista à escolha. Desative-a para usar a composição do Qt se um documento for apresentado incorretamente. Entra em vigor após reiniciar.|Necesaria para símbolos de lista a elección. Desactívela para usar la composición de Qt si un documento se muestra mal. Surte efecto tras reiniciar.
+Text layout:|Textsatz:|Mise en page du texte :|Impaginazione del testo:|Tekstopmaak:|Composição de texto:|Composición de texto:
+Text layout changed|Textsatz geändert|Mise en page du texte modifiée|Impaginazione del testo modificata|Tekstopmaak gewijzigd|Composição de texto alterada|Composición de texto cambiada
+The change of the text layout takes effect after restarting WordSpace.|Die Änderung des Textsatzes wirkt nach einem Neustart von WordSpace.|La modification de la mise en page du texte prend effet après le redémarrage de WordSpace.|La modifica dell’impaginazione del testo ha effetto dopo il riavvio di WordSpace.|De wijziging van de tekstopmaak werkt na het herstarten van WordSpace.|A alteração da composição de texto entra em vigor após reiniciar o WordSpace.|El cambio de la composición de texto surte efecto tras reiniciar WordSpace.
+none|keins|aucun|nessuno|geen|nenhum|ninguno
+A character that is shown instead of the number or bullet.|Ein Zeichen, das statt der Nummer oder des Aufzählungspunkts angezeigt wird.|Un caractère affiché à la place du numéro ou de la puce.|Un carattere mostrato al posto del numero o del punto elenco.|Een teken dat in plaats van het nummer of opsommingsteken wordt getoond.|Um caráter mostrado em vez do número ou do marcador.|Un carácter que se muestra en lugar del número o la viñeta.
+Symbols|Symbole|Symboles|Simboli|Symbolen|Símbolos|Símbolos
+No symbol|Kein Symbol|Aucun symbole|Nessun simbolo|Geen symbool|Nenhum símbolo|Ningún símbolo
+Symbol:|Symbol:|Symbole :|Simbolo:|Symbool:|Símbolo:|Símbolo:
+Font of the text|Schriftart des Textes|Police du texte|Carattere del testo|Lettertype van de tekst|Tipo de letra do texto|Fuente del texto
+Font of the symbol:|Schriftart des Symbols:|Police du symbole :|Carattere del simbolo:|Lettertype van het symbool:|Tipo de letra do símbolo:|Fuente del símbolo:
+Symbols are shown only with WordSpace's own text layout (Settings).|Symbole werden nur mit WordSpaces eigenem Textsatz angezeigt (Einstellungen).|Les symboles ne s’affichent qu’avec la mise en page du texte propre à WordSpace (Paramètres).|I simboli vengono mostrati solo con l’impaginazione del testo di WordSpace (Impostazioni).|Symbolen worden alleen getoond met de eigen tekstopmaak van WordSpace (Instellingen).|Os símbolos só são mostrados com a composição de texto própria do WordSpace (Definições).|Los símbolos solo se muestran con la composición de texto propia de WordSpace (Configuración).
+Format list marker|Listenzeichen formatieren|Mettre en forme le symbole de liste|Formatta il simbolo dell’elenco|Lijstteken opmaken|Formatar marcador da lista|Formato del marcador de lista
+Settings left at "Like the text" follow the text of the item.|Einstellungen auf „Wie der Text“ richten sich nach dem Text des Eintrags.|Les réglages sur « Comme le texte » suivent le texte de l’élément.|Le impostazioni su «Come il testo» seguono il testo della voce.|Instellingen op ‘Zoals de tekst’ volgen de tekst van het item.|As definições em «Como o texto» seguem o texto do item.|Los ajustes en «Como el texto» siguen el texto del elemento.
+Like the text|Wie der Text|Comme le texte|Come il testo|Zoals de tekst|Como o texto|Como el texto
+Font:|Schriftart:|Police :|Carattere:|Lettertype:|Tipo de letra:|Fuente:
+Size:|Größe:|Taille :|Dimensione:|Grootte:|Tamanho:|Tamaño:
+Partly checked: like the text|Teilweise markiert: wie der Text|Partiellement coché : comme le texte|Parzialmente selezionato: come il testo|Gedeeltelijk aangevinkt: zoals de tekst|Parcialmente marcado: como o texto|Parcialmente marcado: como el texto
+Style:|Schriftschnitt:|Style :|Stile:|Stijl:|Estilo:|Estilo:
+Color:|Farbe:|Couleur :|Colore:|Kleur:|Cor:|Color:
+All like the text|Alles wie der Text|Tout comme le texte|Tutto come il testo|Alles zoals de tekst|Tudo como o texto|Todo como el texto
+Color of the list marker|Farbe des Listenzeichens|Couleur du symbole de liste|Colore del simbolo dell’elenco|Kleur van het lijstteken|Cor do marcador da lista|Color del marcador de lista
+Choose...|Auswählen...|Choisir...|Scegli...|Kiezen...|Escolher...|Elegir...
+Text of the item|Text des Eintrags|Texte de l’élément|Testo della voce|Tekst van het item|Texto do item|Texto del elemento
+Format numbers and bullets...|Nummern und Aufzählungszeichen formatieren...|Mettre en forme les numéros et puces...|Formatta numeri e punti elenco...|Nummers en opsommingstekens opmaken...|Formatar números e marcadores...|Formato de números y viñetas...
+Place the cursor in a list first.|Setzen Sie den Cursor zuerst in eine Liste.|Placez d’abord le curseur dans une liste.|Posiziona prima il cursore in un elenco.|Plaats de cursor eerst in een lijst.|Coloque primeiro o cursor numa lista.|Coloque primero el cursor en una lista.
+The format of numbers and bullets is shown only with WordSpace's own text layout.|Die Formatierung von Nummern und Aufzählungszeichen wird nur mit WordSpaces eigenem Textsatz angezeigt.|La mise en forme des numéros et puces ne s’affiche qu’avec la mise en page du texte propre à WordSpace.|La formattazione di numeri e punti elenco viene mostrata solo con l’impaginazione del testo di WordSpace.|De opmaak van nummers en opsommingstekens wordt alleen getoond met de eigen tekstopmaak van WordSpace.|A formatação de números e marcadores só é mostrada com a composição de texto própria do WordSpace.|El formato de números y viñetas solo se muestra con la composición de texto propia de WordSpace.
+Format...|Formatieren...|Mettre en forme...|Formatta...|Opmaken...|Formatar...|Formato...
+Font, size, style and color of the number or symbol of this level. By default it looks like the text of the item.|Schriftart, Größe, Schriftschnitt und Farbe der Nummer oder des Symbols dieser Ebene. Standardmäßig sieht sie aus wie der Text des Eintrags.|Police, taille, style et couleur du numéro ou du symbole de ce niveau. Par défaut, il ressemble au texte de l’élément.|Carattere, dimensione, stile e colore del numero o del simbolo di questo livello. Per impostazione predefinita appare come il testo della voce.|Lettertype, grootte, stijl en kleur van het nummer of symbool van dit niveau. Standaard ziet het eruit als de tekst van het item.|Tipo de letra, tamanho, estilo e cor do número ou símbolo deste nível. Por predefinição tem o aspeto do texto do item.|Fuente, tamaño, estilo y color del número o símbolo de este nivel. De forma predeterminada se ve como el texto del elemento.
+Number format:|Zahlenformat:|Format du numéro :|Formato del numero:|Nummeropmaak:|Formato do número:|Formato del número:
+Create lists automatically while typing|Listen beim Tippen automatisch erstellen|Créer automatiquement des listes lors de la saisie|Crea elenchi automaticamente durante la digitazione|Lijsten automatisch maken tijdens het typen|Criar listas automaticamente ao escrever|Crear listas automáticamente al escribir
+"1. ", "a) ", "- " or "* " at the start of a paragraph starts a numbered or bulleted list. Ctrl+Z keeps the typed text instead.|„1. “, „a) “, „- “ oder „* “ am Anfang eines Absatzes beginnt eine nummerierte Liste oder Aufzählung. Strg+Z behält stattdessen den getippten Text.|« 1. », « a) », « - » ou « * » au début d’un paragraphe commence une liste numérotée ou à puces. Ctrl+Z conserve plutôt le texte saisi.|«1. », «a) », «- » o «* » all’inizio di un paragrafo avvia un elenco numerato o puntato. Ctrl+Z mantiene invece il testo digitato.|‘1. ’, ‘a) ’, ‘- ’ of ‘* ’ aan het begin van een alinea start een genummerde lijst of opsomming. Ctrl+Z behoudt in plaats daarvan de getypte tekst.|«1. », «a) », «- » ou «* » no início de um parágrafo inicia uma lista numerada ou com marcadores. Ctrl+Z mantém antes o texto escrito.|«1. », «a) », «- » o «* » al principio de un párrafo inicia una lista numerada o con viñetas. Ctrl+Z conserva en su lugar el texto escrito.
+AutoFormat:|AutoFormat:|Mise en forme automatique :|Formattazione automatica:|AutoOpmaak:|Formatação automática:|Autoformato:
+List created automatically. Ctrl+Z keeps the typed text.|Liste automatisch erstellt. Strg+Z behält den getippten Text.|Liste créée automatiquement. Ctrl+Z conserve le texte saisi.|Elenco creato automaticamente. Ctrl+Z mantiene il testo digitato.|Lijst automatisch gemaakt. Ctrl+Z behoudt de getypte tekst.|Lista criada automaticamente. Ctrl+Z mantém o texto escrito.|Lista creada automáticamente. Ctrl+Z conserva el texto escrito.
+Yes|Ja|Oui|Sì|Ja|Sim|Sí
+No|Nein|Non|No|Nee|Não|No
+Bold:|Fett:|Gras :|Grassetto:|Vet:|Negrito:|Negrita:
+Italic:|Kursiv:|Italique :|Corsivo:|Cursief:|Itálico:|Cursiva:
+Align bottom|Unten ausrichten|Aligner en bas|Allinea in basso|Onder uitlijnen|Alinhar em baixo|Alinear abajo
+Align center vertically|Vertikal zentrieren|Centrer verticalement|Centra verticalmente|Verticaal centreren|Centrar verticalmente|Centrar verticalmente
+Align top|Oben ausrichten|Aligner en haut|Allinea in alto|Boven uitlijnen|Alinhar em cima|Alinear arriba
+Alignment|Ausrichtung|Alignement|Allineamento|Uitlijning|Alinhamento|Alineación
+In line with text|Mit Text in Zeile|Aligné sur le texte|In linea con il testo|In lijn met tekst|Em linha com o texto|En línea con el texto
+Left, text on the right|Links, Text rechts daneben|À gauche, texte à droite|A sinistra, testo a destra|Links, tekst rechts ernaast|À esquerda, texto à direita|A la izquierda, texto a la derecha
+Repeat header rows|Überschriftenzeilen wiederholen|Répéter les lignes d’en-tête|Ripeti righe di intestazione|Koprijen herhalen|Repetir linhas de cabeçalho|Repetir filas de encabezado
+Repeats the rows from the top of the table to the row of the cursor at the top of every page|Wiederholt die Zeilen vom Anfang der Tabelle bis zur Zeile des Cursors oben auf jeder Seite|Répète les lignes du début du tableau jusqu’à celle du curseur en haut de chaque page|Ripete le righe dall’inizio della tabella fino a quella del cursore in cima a ogni pagina|Herhaalt de rijen vanaf het begin van de tabel tot de rij van de cursor bovenaan elke pagina|Repete as linhas do início da tabela até à linha do cursor no topo de cada página|Repite las filas desde el principio de la tabla hasta la del cursor al comienzo de cada página
+Right, text on the left|Rechts, Text links daneben|À droite, texte à gauche|A destra, testo a sinistra|Rechts, tekst links ernaast|À direita, texto à esquerda|A la derecha, texto a la izquierda
+Wrap text|Textumbruch|Habillage|Disposizione testo|Tekstterugloop|Moldar texto|Ajustar texto
+Behind text|Hinter den Text|Derrière le texte|Dietro il testo|Achter tekst|Atrás do texto|Detrás del texto
+In front of text|Vor den Text|Devant le texte|Davanti al testo|Voor tekst|À frente do texto|Delante del texto
+Reset position|Position zurücksetzen|Réinitialiser la position|Ripristina posizione|Positie herstellen|Repor posição|Restablecer posición
+Puts the picture back to the top of its paragraph|Setzt das Bild an den Anfang seines Absatzes zurück|Replace l’image en haut de son paragraphe|Riporta l’immagine all’inizio del suo paragrafo|Zet de afbeelding terug bovenaan haar alinea|Coloca a imagem de novo no início do seu parágrafo|Vuelve a colocar la imagen al principio de su párrafo
+Columns are shown only with WordSpace's own text layout.|Spalten werden nur mit WordSpaces eigenem Textsatz angezeigt.|Les colonnes ne s’affichent qu’avec la mise en page du texte propre à WordSpace.|Le colonne vengono mostrate solo con l’impaginazione del testo di WordSpace.|Kolommen worden alleen getoond met de eigen tekstopmaak van WordSpace.|As colunas só são mostradas com a composição de texto própria do WordSpace.|Las columnas solo se muestran con la composición de texto propia de WordSpace.
+Adds a comment to the selected text (or the word at the cursor)|Fügt dem markierten Text (oder dem Wort am Cursor) einen Kommentar hinzu|Ajoute un commentaire au texte sélectionné (ou au mot sous le curseur)|Aggiunge un commento al testo selezionato (o alla parola al cursore)|Voegt een opmerking toe aan de geselecteerde tekst (of het woord bij de cursor)|Adiciona um comentário ao texto selecionado (ou à palavra no cursor)|Añade un comentario al texto seleccionado (o a la palabra del cursor)
+Columns can only be set in the text of the document.|Spalten lassen sich nur im Text des Dokuments festlegen.|Les colonnes ne peuvent être définies que dans le texte du document.|Le colonne possono essere impostate solo nel testo del documento.|Kolommen kunnen alleen in de tekst van het document worden ingesteld.|As colunas só podem ser definidas no texto do documento.|Las columnas solo se pueden definir en el texto del documento.
+Columns|Spalten|Colonnes|Colonne|Kolommen|Colunas|Columnas
+Comments can only be added to the text of the document.|Kommentare lassen sich nur zum Text des Dokuments hinzufügen.|Les commentaires ne peuvent être ajoutés qu’au texte du document.|I commenti possono essere aggiunti solo al testo del documento.|Opmerkingen kunnen alleen aan de tekst van het document worden toegevoegd.|Os comentários só podem ser adicionados ao texto do documento.|Los comentarios solo se pueden añadir al texto del documento.
+Comments|Kommentare|Commentaires|Commenti|Opmerkingen|Comentários|Comentarios
+Ctrl+Alt+M|Ctrl+Alt+M|Ctrl+Alt+M|Ctrl+Alt+M|Ctrl+Alt+M|Ctrl+Alt+M|Ctrl+Alt+M
+Ctrl+Alt+Space|Ctrl+Alt+Space|Ctrl+Alt+Space|Ctrl+Alt+Space|Ctrl+Alt+Space|Ctrl+Alt+Space|Ctrl+Alt+Space
+Delete comment|Kommentar löschen|Supprimer le commentaire|Elimina commento|Opmerking verwijderen|Eliminar comentário|Eliminar comentario
+Four|Vier|Quatre|Quattro|Vier|Quatro|Cuatro
+Left|Links|Gauche|Sinistra|Links|Esquerda|Izquierda
+More columns...|Weitere Spalten...|Autres colonnes...|Altre colonne...|Meer kolommen...|Mais colunas...|Más columnas...
+New comment|Neuer Kommentar|Nouveau commentaire|Nuovo commento|Nieuwe opmerking|Novo comentário|Nuevo comentario
+Next comment|Nächster Kommentar|Commentaire suivant|Commento successivo|Volgende opmerking|Comentário seguinte|Comentario siguiente
+One|Eine|Une|Una|Eén|Uma|Una
+Place the cursor in commented text first.|Setzen Sie den Cursor zuerst in kommentierten Text.|Placez d’abord le curseur dans un texte commenté.|Posiziona prima il cursore in un testo commentato.|Plaats de cursor eerst in tekst met een opmerking.|Coloque primeiro o cursor em texto comentado.|Coloque primero el cursor en un texto comentado.
+Previous comment|Vorheriger Kommentar|Commentaire précédent|Commento precedente|Vorige opmerking|Comentário anterior|Comentario anterior
+Read aloud|Vorlesen|Lire à haute voix|Leggi ad alta voce|Voorlezen|Ler em voz alta|Leer en voz alta
+Reads the selected text, or the text from the cursor on, aloud|Liest den markierten Text oder den Text ab dem Cursor vor|Lit à haute voix le texte sélectionné ou le texte à partir du curseur|Legge ad alta voce il testo selezionato o il testo dal cursore in poi|Leest de geselecteerde tekst of de tekst vanaf de cursor voor|Lê em voz alta o texto selecionado ou o texto a partir do cursor|Lee en voz alta el texto seleccionado o el texto desde el cursor
+Review|Überprüfen|Révision|Revisione|Controleren|Rever|Revisar
+Right|Rechts|Droite|Destra|Rechts|Direita|Derecha
+Select the text that the comment is about.|Markieren Sie den Text, auf den sich der Kommentar bezieht.|Sélectionnez le texte concerné par le commentaire.|Seleziona il testo a cui si riferisce il commento.|Selecteer de tekst waarop de opmerking betrekking heeft.|Selecione o texto a que o comentário se refere.|Seleccione el texto al que se refiere el comentario.
+Show comments|Kommentare anzeigen|Afficher les commentaires|Mostra commenti|Opmerkingen weergeven|Mostrar comentários|Mostrar comentarios
+Speech output failed: %1|Sprachausgabe fehlgeschlagen: %1|Échec de la synthèse vocale : %1|Sintesi vocale non riuscita: %1|Spraakuitvoer mislukt: %1|Falha na saída de voz: %1|Error en la salida de voz: %1
+Speech|Sprache|Voix|Voce|Spraak|Voz|Voz
+Stop reading|Vorlesen beenden|Arrêter la lecture|Interrompi lettura|Voorlezen stoppen|Parar leitura|Detener lectura
+WordSpace was built without speech output (Qt TextToSpeech).|WordSpace wurde ohne Sprachausgabe (Qt TextToSpeech) erstellt.|WordSpace a été compilé sans synthèse vocale (Qt TextToSpeech).|WordSpace è stato compilato senza sintesi vocale (Qt TextToSpeech).|WordSpace is gebouwd zonder spraakuitvoer (Qt TextToSpeech).|O WordSpace foi compilado sem saída de voz (Qt TextToSpeech).|WordSpace se compiló sin salida de voz (Qt TextToSpeech).
+The document has no comments.|Das Dokument hat keine Kommentare.|Le document n’a pas de commentaires.|Il documento non ha commenti.|Het document heeft geen opmerkingen.|O documento não tem comentários.|El documento no tiene comentarios.
+The new columns start on a new page.|Die neuen Spalten beginnen auf einer neuen Seite.|Les nouvelles colonnes commencent sur une nouvelle page.|Le nuove colonne iniziano su una nuova pagina.|De nieuwe kolommen beginnen op een nieuwe pagina.|As novas colunas começam numa nova página.|Las nuevas columnas empiezan en una nueva página.
+There is no text to read.|Es gibt keinen Text zum Vorlesen.|Il n’y a pas de texte à lire.|Non c’è testo da leggere.|Er is geen tekst om voor te lezen.|Não há texto para ler.|No hay texto para leer.
+Three|Drei|Trois|Tre|Drie|Três|Tres
+Two|Zwei|Deux|Due|Twee|Duas|Dos
+Login name|Anmeldename|Nom de connexion|Nome di accesso|Aanmeldnaam|Nome de início de sessão|Nombre de inicio de sesión
+Your name (for comments):|Ihr Name (für Kommentare):|Votre nom (pour les commentaires) :|Il tuo nome (per i commenti):|Uw naam (voor opmerkingen):|O seu nome (para comentários):|Su nombre (para comentarios):
+ mm| mm| mm| mm| mm| mm| mm
+Apply to:|Anwenden auf:|Appliquer à :|Applica a:|Toepassen op:|Aplicar a:|Aplicar a:
+Distance between columns:|Abstand zwischen den Spalten:|Espacement entre les colonnes :|Distanza tra le colonne:|Afstand tussen kolommen:|Distância entre colunas:|Distancia entre columnas:
+Equal column width|Gleiche Spaltenbreite|Largeur de colonne identique|Larghezza colonne uguale|Gelijke kolombreedte|Largura de coluna igual|Ancho de columna igual
+From this paragraph on (new page)|Ab diesem Absatz (neue Seite)|À partir de ce paragraphe (nouvelle page)|Da questo paragrafo (nuova pagina)|Vanaf deze alinea (nieuwe pagina)|A partir deste parágrafo (nova página)|Desde este párrafo (nueva página)
+Line between columns|Linie zwischen den Spalten|Ligne entre les colonnes|Linea tra le colonne|Lijn tussen kolommen|Linha entre colunas|Línea entre columnas
+Number of columns:|Anzahl der Spalten:|Nombre de colonnes :|Numero di colonne:|Aantal kolommen:|Número de colunas:|Número de columnas:
+Whole document|Gesamtes Dokument|Document entier|Intero documento|Hele document|Documento inteiro|Todo el documento
+Width of column %1:|Breite von Spalte %1:|Largeur de la colonne %1 :|Larghezza della colonna %1:|Breedte van kolom %1:|Largura da coluna %1:|Ancho de la columna %1:
+Author|Autor|Auteur|Autore|Auteur|Autor|Autor
+Done|Erledigt|Terminé|Fatto|Gereed|Concluído|Hecho
+No comments. Select some text and choose "New comment".|Keine Kommentare. Markieren Sie Text und wählen Sie „Neuer Kommentar“.|Aucun commentaire. Sélectionnez du texte et choisissez « Nouveau commentaire ».|Nessun commento. Seleziona del testo e scegli «Nuovo commento».|Geen opmerkingen. Selecteer tekst en kies ‘Nieuwe opmerking’.|Sem comentários. Selecione texto e escolha «Novo comentário».|No hay comentarios. Seleccione texto y elija «Nuevo comentario».
+Write a comment...|Kommentar schreiben...|Écrire un commentaire...|Scrivi un commento...|Schrijf een opmerking...|Escrever um comentário...|Escribir un comentario...
+Balance the columns at the end of the section|Spalten am Ende des Abschnitts ausgleichen|Équilibrer les colonnes à la fin de la section|Bilancia le colonne alla fine della sezione|Kolommen aan het einde van de sectie gelijkmaken|Equilibrar as colunas no fim da secção|Equilibrar las columnas al final de la sección
+Reply|Antworten|Répondre|Rispondi|Beantwoorden|Responder|Responder
+Answer this comment|Auf diesen Kommentar antworten|Répondre à ce commentaire|Rispondi a questo commento|Op deze opmerking antwoorden|Responder a este comentário|Responder a este comentario
+Delete reply|Antwort löschen|Supprimer la réponse|Elimina risposta|Antwoord verwijderen|Eliminar resposta|Eliminar respuesta
+Write a reply...|Antwort schreiben...|Écrire une réponse...|Scrivi una risposta...|Schrijf een antwoord...|Escrever uma resposta...|Escribir una respuesta...
+(No dictionary)|(Kein Wörterbuch)|(Aucun dictionnaire)|(Nessun dizionario)|(Geen woordenboek)|(Nenhum dicionário)|(Ningún diccionario)
+(No suggestions)|(Keine Vorschläge)|(Aucune suggestion)|(Nessun suggerimento)|(Geen suggesties)|(Sem sugestões)|(Sin sugerencias)
+Add to dictionary|Zum Wörterbuch hinzufügen|Ajouter au dictionnaire|Aggiungi al dizionario|Aan woordenboek toevoegen|Adicionar ao dicionário|Añadir al diccionario
+Ignore all|Alle ignorieren|Tout ignorer|Ignora tutto|Alles negeren|Ignorar tudo|Ignorar todo
+Language|Sprache|Langue|Lingua|Taal|Idioma|Idioma
+Marks spelling (red) and grammar (blue) issues while you type|Markiert Rechtschreib- (rot) und Grammatikfehler (blau) beim Schreiben|Signale les fautes d’orthographe (rouge) et de grammaire (bleu) pendant la saisie|Segnala errori di ortografia (rosso) e grammatica (blu) durante la digitazione|Markeert spel- (rood) en grammaticafouten (blauw) tijdens het typen|Assinala erros ortográficos (vermelho) e gramaticais (azul) ao escrever|Marca errores ortográficos (rojo) y gramaticales (azul) al escribir
+Next issue|Nächster Fehler|Erreur suivante|Errore successivo|Volgende fout|Próximo erro|Siguiente error
+No dictionaries were found (or WordSpace was built without Hunspell): only grammar is checked.|Es wurden keine Wörterbücher gefunden (oder WordSpace wurde ohne Hunspell erstellt): Nur die Grammatik wird geprüft.|Aucun dictionnaire trouvé (ou WordSpace a été compilé sans Hunspell) : seule la grammaire est vérifiée.|Nessun dizionario trovato (o WordSpace è stato compilato senza Hunspell): viene controllata solo la grammatica.|Geen woordenboeken gevonden (of WordSpace is zonder Hunspell gebouwd): alleen de grammatica wordt gecontroleerd.|Não foram encontrados dicionários (ou o WordSpace foi compilado sem Hunspell): só a gramática é verificada.|No se encontraron diccionarios (o WordSpace se compiló sin Hunspell): solo se revisa la gramática.
+No spelling or grammar issues found.|Keine Rechtschreib- oder Grammatikfehler gefunden.|Aucune faute d’orthographe ou de grammaire trouvée.|Nessun errore di ortografia o grammatica trovato.|Geen spel- of grammaticafouten gevonden.|Não foram encontrados erros ortográficos ou gramaticais.|No se encontraron errores ortográficos ni gramaticales.
+Proofing|Rechtschreibung|Vérification|Strumenti di correzione|Controle|Revisão linguística|Revisión
+Remove|Entfernen|Supprimer|Rimuovi|Verwijderen|Remover|Quitar
+Spelling and grammar|Rechtschreibung und Grammatik|Orthographe et grammaire|Ortografia e grammatica|Spelling en grammatica|Ortografia e gramática|Ortografía y gramática
+no dictionary|kein Wörterbuch|aucun dictionnaire|nessun dizionario|geen woordenboek|nenhum dicionário|ningún diccionario
+A sentence starts with a capital letter.|Ein Satz beginnt mit einem Großbuchstaben.|Une phrase commence par une majuscule.|Una frase inizia con la lettera maiuscola.|Een zin begint met een hoofdletter.|Uma frase começa com maiúscula.|Una oración empieza con mayúscula.
+A space is missing after this punctuation mark.|Nach diesem Satzzeichen fehlt ein Leerzeichen.|Il manque une espace après ce signe de ponctuation.|Manca uno spazio dopo questo segno di punteggiatura.|Na dit leesteken ontbreekt een spatie.|Falta um espaço depois deste sinal de pontuação.|Falta un espacio después de este signo de puntuación.
+Automatic|Automatisch|Automatique|Automatico|Automatisch|Automático|Automático
+No proofing|Nicht prüfen|Ne pas vérifier|Non controllare|Niet controleren|Não verificar|No revisar
+The word is repeated.|Das Wort ist doppelt.|Le mot est répété.|La parola è ripetuta.|Het woord staat er twee keer.|A palavra está repetida.|La palabra está repetida.
+There are several spaces here.|Hier stehen mehrere Leerzeichen.|Il y a plusieurs espaces ici.|Qui ci sono più spazi.|Hier staan meerdere spaties.|Há vários espaços aqui.|Aquí hay varios espacios.
+There should be no space before this punctuation mark.|Vor diesem Satzzeichen steht kein Leerzeichen.|Pas d’espace avant ce signe de ponctuation.|Prima di questo segno di punteggiatura non va lo spazio.|Voor dit leesteken hoort geen spatie.|Antes deste sinal de pontuação não deve haver espaço.|Antes de este signo de puntuación no va espacio.
+This bracket has no opening partner.|Zu dieser Klammer fehlt die öffnende Klammer.|Il manque la parenthèse ouvrante.|Manca la parentesi di apertura.|Bij dit haakje ontbreekt het openingshaakje.|Falta o parêntese de abertura.|Falta el paréntesis de apertura.
+This bracket is not closed.|Diese Klammer wird nicht geschlossen.|Cette parenthèse n’est pas fermée.|Questa parentesi non è chiusa.|Dit haakje wordt niet gesloten.|Este parêntese não é fechado.|Este paréntesis no se cierra.
+Browse...|Durchsuchen...|Parcourir...|Sfoglia...|Bladeren...|Procurar...|Examinar...
+Check grammar while typing|Grammatik während der Eingabe prüfen|Vérifier la grammaire pendant la saisie|Controlla la grammatica durante la digitazione|Grammatica controleren tijdens het typen|Verificar a gramática ao escrever|Revisar la gramática al escribir
+Check spelling while typing|Rechtschreibung während der Eingabe prüfen|Vérifier l’orthographe pendant la saisie|Controlla l’ortografia durante la digitazione|Spelling controleren tijdens het typen|Verificar a ortografia ao escrever|Revisar la ortografía al escribir
+Default language of texts:|Standardsprache von Texten:|Langue par défaut des textes :|Lingua predefinita dei testi:|Standaardtaal van teksten:|Idioma predefinido dos textos:|Idioma predeterminado de los textos:
+Dictionaries:|Wörterbücher:|Dictionnaires :|Dizionari:|Woordenboeken:|Dicionários:|Diccionarios:
+Dictionary folder|Wörterbuchordner|Dossier des dictionnaires|Cartella dei dizionari|Map met woordenboeken|Pasta de dicionários|Carpeta de diccionarios
+Folder with .dic and .aff files (optional)|Ordner mit .dic- und .aff-Dateien (optional)|Dossier avec des fichiers .dic et .aff (facultatif)|Cartella con file .dic e .aff (facoltativa)|Map met .dic- en .aff-bestanden (optioneel)|Pasta com ficheiros .dic e .aff (opcional)|Carpeta con archivos .dic y .aff (opcional)
+Found: %1|Gefunden: %1|Trouvés : %1|Trovati: %1|Gevonden: %1|Encontrados: %1|Encontrados: %1
+Ignore words in UPPERCASE|Wörter in GROSSBUCHSTABEN ignorieren|Ignorer les mots en MAJUSCULES|Ignora le parole in MAIUSCOLO|Woorden in HOOFDLETTERS negeren|Ignorar palavras em MAIÚSCULAS|Ignorar palabras en MAYÚSCULAS
+Ignore words with numbers|Wörter mit Zahlen ignorieren|Ignorer les mots contenant des chiffres|Ignora le parole con numeri|Woorden met cijfers negeren|Ignorar palavras com números|Ignorar palabras con números
+Language of the interface|Sprache der Oberfläche|Langue de l’interface|Lingua dell’interfaccia|Taal van de interface|Idioma da interface|Idioma de la interfaz
+No dictionaries found. WordSpace uses the dictionaries of LibreOffice or of the system (Hunspell), or those in the folder above.|Keine Wörterbücher gefunden. WordSpace verwendet die Wörterbücher von LibreOffice oder des Systems (Hunspell) oder die im Ordner oben.|Aucun dictionnaire trouvé. WordSpace utilise les dictionnaires de LibreOffice ou du système (Hunspell), ou ceux du dossier ci-dessus.|Nessun dizionario trovato. WordSpace usa i dizionari di LibreOffice o del sistema (Hunspell), oppure quelli nella cartella sopra.|Geen woordenboeken gevonden. WordSpace gebruikt de woordenboeken van LibreOffice of van het systeem (Hunspell), of die in de map hierboven.|Não foram encontrados dicionários. O WordSpace usa os dicionários do LibreOffice ou do sistema (Hunspell), ou os da pasta acima.|No se encontraron diccionarios. WordSpace usa los diccionarios de LibreOffice o del sistema (Hunspell), o los de la carpeta de arriba.
+Proofing:|Rechtschreibprüfung:|Vérification :|Correzione:|Controle:|Revisão linguística:|Revisión:
+Used where the language of a text cannot be detected|Wird verwendet, wo die Sprache eines Textes nicht erkannt werden kann|Utilisée lorsque la langue d’un texte ne peut pas être détectée|Usata quando la lingua di un testo non può essere riconosciuta|Wordt gebruikt als de taal van een tekst niet kan worden herkend|Usado quando o idioma de um texto não pode ser detetado|Se usa cuando no se puede detectar el idioma de un texto
+E-book (*.epub)|E-Book (*.epub)|Livre numérique (*.epub)|E-book (*.epub)|E-book (*.epub)|Livro eletrónico (*.epub)|Libro electrónico (*.epub)
+OpenDocument Text (*.odt)|OpenDocument-Text (*.odt)|Texte OpenDocument (*.odt)|Testo OpenDocument (*.odt)|OpenDocument-tekst (*.odt)|Texto OpenDocument (*.odt)|Texto OpenDocument (*.odt)
+Plain text (*.txt)|Nur Text (*.txt)|Texte brut (*.txt)|Testo semplice (*.txt)|Platte tekst (*.txt)|Texto simples (*.txt)|Texto sin formato (*.txt)
+Rich Text Format (*.rtf)|Rich Text Format (*.rtf)|Rich Text Format (*.rtf)|Rich Text Format (*.rtf)|Rich Text Format (*.rtf)|Rich Text Format (*.rtf)|Formato de texto enriquecido (*.rtf)
+Supported documents (*.txtp *.txt %1)|Unterstützte Dokumente (*.txtp *.txt %1)|Documents pris en charge (*.txtp *.txt %1)|Documenti supportati (*.txtp *.txt %1)|Ondersteunde documenten (*.txtp *.txt %1)|Documentos suportados (*.txtp *.txt %1)|Documentos compatibles (*.txtp *.txt %1)
+WordSpace document (*.txtp)|WordSpace-Dokument (*.txtp)|Document WordSpace (*.txtp)|Documento WordSpace (*.txtp)|WordSpace-document (*.txtp)|Documento WordSpace (*.txtp)|Documento de WordSpace (*.txtp)
+The OpenDocument file is damaged or uses unsupported features.|Die OpenDocument-Datei ist beschädigt oder verwendet nicht unterstützte Funktionen.|Le fichier OpenDocument est endommagé ou utilise des fonctions non prises en charge.|Il file OpenDocument è danneggiato o usa funzioni non supportate.|Het OpenDocument-bestand is beschadigd of gebruikt niet-ondersteunde functies.|O ficheiro OpenDocument está danificado ou usa funcionalidades não suportadas.|El archivo OpenDocument está dañado o usa funciones no compatibles.
+The RTF file is damaged or uses unsupported features.|Die RTF-Datei ist beschädigt oder verwendet nicht unterstützte Funktionen.|Le fichier RTF est endommagé ou utilise des fonctions non prises en charge.|Il file RTF è danneggiato o usa funzioni non supportate.|Het RTF-bestand is beschadigd of gebruikt niet-ondersteunde functies.|O ficheiro RTF está danificado ou usa funcionalidades não suportadas.|El archivo RTF está dañado o usa funciones no compatibles.
+The e-book could not be created.|Das E-Book konnte nicht erstellt werden.|Le livre numérique n'a pas pu être créé.|Impossibile creare l'e-book.|Het e-book kon niet worden gemaakt.|Não foi possível criar o livro eletrónico.|No se pudo crear el libro electrónico.
+The e-book is damaged, protected (DRM) or uses unsupported features.|Das E-Book ist beschädigt, kopiergeschützt (DRM) oder verwendet nicht unterstützte Funktionen.|Le livre numérique est endommagé, protégé (DRM) ou utilise des fonctions non prises en charge.|L'e-book è danneggiato, protetto (DRM) o usa funzioni non supportate.|Het e-book is beschadigd, beveiligd (DRM) of gebruikt niet-ondersteunde functies.|O livro eletrónico está danificado, protegido (DRM) ou usa funcionalidades não suportadas.|El libro electrónico está dañado, protegido (DRM) o usa funciones no compatibles.
+Features will be lost|Inhalte gehen verloren|Des éléments seront perdus|Alcuni contenuti andranno persi|Inhoud gaat verloren|Haverá conteúdo perdido|Se perderá contenido
+The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?|Das Format „%1“ kann folgende Teile dieses Dokuments nicht speichern: %2.\nTrotzdem speichern?|Le format « %1 » ne peut pas enregistrer les parties suivantes de ce document : %2.\nEnregistrer quand même ?|Il formato «%1» non può salvare le seguenti parti di questo documento: %2.\nSalvare comunque?|Het formaat "%1" kan de volgende delen van dit document niet opslaan: %2.\nToch opslaan?|O formato "%1" não consegue guardar as seguintes partes deste documento: %2.\nGuardar mesmo assim?|El formato «%1» no puede guardar las siguientes partes de este documento: %2.\n¿Guardar de todos modos?
+comments|Kommentare|commentaires|commenti|opmerkingen|comentários|comentarios
+footnotes and endnotes|Fuß- und Endnoten|notes de bas de page et de fin|note a piè di pagina e di chiusura|voet- en eindnoten|notas de rodapé e notas finais|notas al pie y notas finales
+headers and footers|Kopf- und Fußzeilen|en-têtes et pieds de page|intestazioni e piè di pagina|kop- en voetteksten|cabeçalhos e rodapés|encabezados y pies de página
+Rich Text Format (.rtf)|Rich Text Format (.rtf)|Rich Text Format (.rtf)|Rich Text Format (.rtf)|Rich Text Format (.rtf)|Rich Text Format (.rtf)|Formato de texto enriquecido (.rtf)
+Word document (.docx)|Word-Dokument (.docx)|Document Word (.docx)|Documento Word (.docx)|Word-document (.docx)|Documento do Word (.docx)|Documento de Word (.docx)
+WordSpace document (*.txtp);;OpenDocument Text (*.odt);;HTML (*.html *.htm);;Plain text (*.txt)|WordSpace-Dokument (*.txtp);;OpenDocument-Text (*.odt);;HTML (*.html *.htm);;Nur Text (*.txt)|Document WordSpace (*.txtp);;Texte OpenDocument (*.odt);;HTML (*.html *.htm);;Texte brut (*.txt)|Documento WordSpace (*.txtp);;Testo OpenDocument (*.odt);;HTML (*.html *.htm);;Testo semplice (*.txt)|WordSpace-document (*.txtp);;OpenDocument-tekst (*.odt);;HTML (*.html *.htm);;Platte tekst (*.txt)|Documento WordSpace (*.txtp);;Texto OpenDocument (*.odt);;HTML (*.html *.htm);;Texto simples (*.txt)|Documento de WordSpace (*.txtp);;Texto OpenDocument (*.odt);;HTML (*.html *.htm);;Texto sin formato (*.txt)
+Create a style from the selection...|Formatvorlage aus Auswahl erstellen...|Créer un style à partir de la sélection...|Crea uno stile dalla selezione...|Stijl maken op basis van selectie...|Criar um estilo a partir da seleção...|Crear un estilo a partir de la selección...
+Delete style|Formatvorlage löschen|Supprimer le style|Elimina stile|Stijl verwijderen|Eliminar estilo|Eliminar estilo
+Delete the style "%1"? Its paragraphs get the style "Normal".|Die Formatvorlage „%1“ löschen? Ihre Absätze erhalten die Formatvorlage „Standard“.|Supprimer le style « %1 » ? Ses paragraphes reçoivent le style « Normal ».|Eliminare lo stile «%1»? I suoi paragrafi riceveranno lo stile «Normale».|De stijl "%1" verwijderen? De alinea's krijgen de stijl "Standaard".|Eliminar o estilo "%1"? Os seus parágrafos recebem o estilo "Normal".|¿Eliminar el estilo «%1»? Sus párrafos recibirán el estilo «Normal».
+Modify style...|Formatvorlage ändern...|Modifier le style...|Modifica stile...|Stijl wijzigen...|Modificar estilo...|Modificar estilo...
+Style %1|Formatvorlage %1|Style %1|Stile %1|Stijl %1|Estilo %1|Estilo %1
+(same style)|(gleiche Formatvorlage)|(même style)|(stesso stile)|(zelfde stijl)|(mesmo estilo)|(mismo estilo)
+Alignment:|Ausrichtung:|Alignement :|Allineamento:|Uitlijning:|Alinhamento:|Alineación:
+Body text|Textkörper|Corps de texte|Corpo del testo|Platte tekst|Corpo do texto|Cuerpo de texto
+Centered|Zentriert|Centré|Centrato|Gecentreerd|Centrado|Centrado
+Default font of the document|Standardschrift des Dokuments|Police par défaut du document|Carattere predefinito del documento|Standaardlettertype van het document|Tipo de letra predefinido do documento|Fuente predeterminada del documento
+First line:|Erste Zeile:|Première ligne :|Prima riga:|Eerste regel:|Primeira linha:|Primera línea:
+Font color|Schriftfarbe|Couleur de police|Colore carattere|Tekstkleur|Cor do tipo de letra|Color de fuente
+Justified|Blocksatz|Justifié|Giustificato|Uitgevuld|Justificado|Justificado
+Left indent:|Einzug links:|Retrait gauche :|Rientro sinistro:|Inspringing links:|Avanço à esquerda:|Sangría izquierda:
+Line spacing:|Zeilenabstand:|Interligne :|Interlinea:|Regelafstand:|Espaçamento entre linhas:|Interlineado:
+Modify style|Formatvorlage ändern|Modifier le style|Modifica stile|Stijl wijzigen|Modificar estilo|Modificar estilo
+Name:|Name:|Nom :|Nome:|Naam:|Nome:|Nombre:
+New style|Neue Formatvorlage|Nouveau style|Nuovo stile|Nieuwe stijl|Novo estilo|Nuevo estilo
+Outline level:|Gliederungsebene:|Niveau hiérarchique :|Livello struttura:|Overzichtsniveau:|Nível de destaque:|Nivel de esquema:
+Space after:|Abstand nach:|Espacement après :|Spaziatura dopo:|Ruimte na:|Espaçamento depois:|Espaciado posterior:
+Space before:|Abstand vor:|Espacement avant :|Spaziatura prima:|Ruimte voor:|Espaçamento antes:|Espaciado anterior:
+Style for the following paragraph:|Formatvorlage für den nächsten Absatz:|Style du paragraphe suivant :|Stile del paragrafo successivo:|Stijl voor volgende alinea:|Estilo do parágrafo seguinte:|Estilo del párrafo siguiente:
+Style|Formatvorlage|Style|Stile|Stijl|Estilo|Estilo
+%n source(s) imported.|%n Quelle(n) importiert.|%n source(s) importée(s).|%n fonte/i importata/e.|%n bron(nen) geïmporteerd.|%n fonte(s) importada(s).|%n fuente(s) importada(s).
+(Ed.)|(Hrsg.)|(éd.)|(a cura di)|(Red.)|(Ed.)|(Ed.)
+(Eds.)|(Hrsg.)|(éds.)|(a cura di)|(Reds.)|(Eds.)|(Eds.)
+Accessed on:|Abgerufen am:|Consulté le :|Consultato il:|Geraadpleegd op:|Consultado em:|Consultado el:
+Author and year, e.g. (Miller 2020)|Autor und Jahr, z. B. (Müller 2020)|Auteur et année, p. ex. (Martin 2020)|Autore e anno, ad es. (Rossi 2020)|Auteur en jaar, bijv. (Jansen 2020)|Autor e ano, p. ex. (Silva 2020)|Autor y año, p. ej. (García 2020)
+Authors|Autoren|Auteurs|Autori|Auteurs|Autores|Autores
+Authors:|Autoren:|Auteurs :|Autori:|Auteurs:|Autores:|Autores:
+BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)|BibTeX (*.bib);;RIS (*.ris)
+BibTeX and RIS (*.bib *.ris);;All files (*)|BibTeX und RIS (*.bib *.ris);;Alle Dateien (*)|BibTeX et RIS (*.bib *.ris);;Tous les fichiers (*)|BibTeX e RIS (*.bib *.ris);;Tutti i file (*)|BibTeX en RIS (*.bib *.ris);;Alle bestanden (*)|BibTeX e RIS (*.bib *.ris);;Todos os ficheiros (*)|BibTeX y RIS (*.bib *.ris);;Todos los archivos (*)
+Bibliography|Literaturverzeichnis|Bibliographie|Bibliografia|Literatuurlijst|Bibliografia|Bibliografía
+Book chapter|Buchkapitel|Chapitre de livre|Capitolo di libro|Boekhoofdstuk|Capítulo de livro|Capítulo de libro
+Book|Buch|Livre|Libro|Boek|Livro|Libro
+Citation style:|Zitierstil:|Style de citation :|Stile di citazione:|Citeerstijl:|Estilo de citação:|Estilo de cita:
+Citations and bibliography updated|Zitate und Literaturverzeichnis aktualisiert|Citations et bibliographie mises à jour|Citazioni e bibliografia aggiornate|Citaten en literatuurlijst bijgewerkt|Citações e bibliografia atualizadas|Citas y bibliografía actualizadas
+Citations and bibliography|Zitate und Literaturverzeichnis|Citations et bibliographie|Citazioni e bibliografia|Citaten en literatuurlijst|Citações e bibliografia|Citas y bibliografía
+DOI:|DOI:|DOI :|DOI:|DOI:|DOI:|DOI:
+Delete %n source(s)? Citations of them keep their text.|%n Quelle(n) löschen? Zitate daraus behalten ihren Text.|Supprimer %n source(s) ? Leurs citations gardent leur texte.|Eliminare %n fonte/i? Le citazioni mantengono il loro testo.|%n bron(nen) verwijderen? Citaten ervan behouden hun tekst.|Eliminar %n fonte(s)? As citações mantêm o seu texto.|¿Eliminar %n fuente(s)? Sus citas conservan su texto.
+Edit...|Bearbeiten...|Modifier...|Modifica...|Bewerken...|Editar...|Editar...
+Editors:|Herausgeber:|Éditeurs :|Curatori:|Redacteuren:|Editores:|Editores:
+Export sources|Quellen exportieren|Exporter les sources|Esporta fonti|Bronnen exporteren|Exportar fontes|Exportar fuentes
+Export...|Exportieren...|Exporter...|Esporta...|Exporteren...|Exportar...|Exportar...
+ISBN:|ISBN:|ISBN :|ISBN:|ISBN:|ISBN:|ISBN:
+Import sources|Quellen importieren|Importer des sources|Importa fonti|Bronnen importeren|Importar fontes|Importar fuentes
+Import...|Importieren...|Importer...|Importa...|Importeren...|Importar...|Importar...
+In|In|Dans|In|In|In|En
+Insert citation|Zitat einfügen|Insérer une citation|Inserisci citazione|Citaat invoegen|Inserir citação|Insertar cita
+Issue:|Heft:|Numéro :|Numero:|Nummer:|Número:|Número:
+Journal article|Zeitschriftenartikel|Article de revue|Articolo di rivista|Tijdschriftartikel|Artigo de revista|Artículo de revista
+Journal or book:|Zeitschrift oder Buch:|Revue ou livre :|Rivista o libro:|Tijdschrift of boek:|Revista ou livro:|Revista o libro:
+Manage sources|Quellen verwalten|Gérer les sources|Gestisci fonti|Bronnen beheren|Gerir fontes|Administrar fuentes
+New source...|Neue Quelle...|Nouvelle source...|Nuova fonte...|Nieuwe bron...|Nova fonte...|Nueva fuente...
+Note:|Notiz:|Note :|Nota:|Notitie:|Nota:|Nota:
+Numbers, e.g. [1]|Nummern, z. B. [1]|Numéros, p. ex. [1]|Numeri, ad es. [1]|Nummers, bijv. [1]|Números, p. ex. [1]|Números, p. ej. [1]
+One person per line: Last name, First name|Eine Person je Zeile: Nachname, Vorname|Une personne par ligne : Nom, Prénom|Una persona per riga: Cognome, Nome|Eén persoon per regel: Achternaam, Voornaam|Uma pessoa por linha: Apelido, Nome|Una persona por línea: Apellido, Nombre
+Other|Sonstiges|Autre|Altro|Overig|Outro|Otro
+Page or passage:|Seite oder Stelle:|Page ou passage :|Pagina o passo:|Pagina of passage:|Página ou passagem:|Página o pasaje:
+Pages:|Seiten:|Pages :|Pagine:|Pagina's:|Páginas:|Páginas:
+Place:|Ort:|Lieu :|Luogo:|Plaats:|Local:|Lugar:
+Publisher or institution:|Verlag oder Institution:|Éditeur ou institution :|Editore o istituzione:|Uitgever of instelling:|Editora ou instituição:|Editorial o institución:
+Report|Bericht|Rapport|Rapporto|Rapport|Relatório|Informe
+Retrieved %1, from %2|Abgerufen am %1 von %2|Consulté le %1, sur %2|Consultato il %1, da %2|Geraadpleegd op %1, van %2|Consultado em %1, em %2|Recuperado el %1, de %2
+Search|Suchen|Rechercher|Cerca|Zoeken|Pesquisar|Buscar
+Source|Quelle|Source|Fonte|Bron|Fonte|Fuente
+Sources|Quellen|Sources|Fonti|Bronnen|Fontes|Fuentes
+The file could not be read.|Die Datei konnte nicht gelesen werden.|Le fichier n'a pas pu être lu.|Impossibile leggere il file.|Het bestand kon niet worden gelezen.|Não foi possível ler o ficheiro.|No se pudo leer el archivo.
+The file could not be written.|Die Datei konnte nicht geschrieben werden.|Le fichier n'a pas pu être écrit.|Impossibile scrivere il file.|Het bestand kon niet worden geschreven.|Não foi possível escrever o ficheiro.|No se pudo escribir el archivo.
+Thesis|Abschlussarbeit|Thèse|Tesi|Scriptie|Tese|Tesis
+Title|Titel|Titre|Titolo|Titel|Título|Título
+Title:|Titel:|Titre :|Titolo:|Titel:|Título:|Título:
+Type|Typ|Type|Tipo|Type|Tipo|Tipo
+Type:|Typ:|Type :|Tipo:|Type:|Tipo:|Tipo:
+URL:|URL:|URL :|URL:|URL:|URL:|URL:
+Update citations|Zitate aktualisieren|Mettre à jour les citations|Aggiorna citazioni|Citaten bijwerken|Atualizar citações|Actualizar citas
+Volume:|Band:|Volume :|Volume:|Jaargang:|Volume:|Volumen:
+Web page|Webseite|Page web|Pagina web|Webpagina|Página web|Página web
+Year|Jahr|Année|Anno|Jaar|Ano|Año
+Year:|Jahr:|Année :|Anno:|Jaar:|Ano:|Año:
+e.g. p. 12|z. B. S. 12|p. ex. p. 12|ad es. p. 12|bijv. p. 12|p. ex. p. 12|p. ej. p. 12
+et al.|et al.|et al.|et al.|et al.|et al.|et al.
+n.d.|o. J.|s. d.|s.d.|z.j.|s.d.|s.f.
+pp.|S.|p.|pp.|pp.|pp.|pp.
+Delete|Löschen|Supprimer|Elimina|Verwijderen|Eliminar|Eliminar
+the sources of the citations|die Quellen der Zitate|les sources des citations|le fonti delle citazioni|de bronnen van de citaten|as fontes das citações|las fuentes de las citas
+the paragraph styles|die Formatvorlagen|les styles de paragraphe|gli stili di paragrafo|de alineastijlen|os estilos de parágrafo|los estilos de párrafo
+CSV file (*.csv);;Excel workbook (*.xlsx);;Excel 97-2003 workbook (*.xls);;OpenDocument spreadsheet (*.ods)|CSV-Datei (*.csv);;Excel-Arbeitsmappe (*.xlsx);;Excel-97-2003-Arbeitsmappe (*.xls);;OpenDocument-Tabelle (*.ods)|Fichier CSV (*.csv);;Classeur Excel (*.xlsx);;Classeur Excel 97-2003 (*.xls);;Feuille de calcul OpenDocument (*.ods)|File CSV (*.csv);;Cartella di lavoro Excel (*.xlsx);;Cartella di lavoro Excel 97-2003 (*.xls);;Foglio di calcolo OpenDocument (*.ods)|CSV-bestand (*.csv);;Excel-werkmap (*.xlsx);;Excel 97-2003-werkmap (*.xls);;OpenDocument-spreadsheet (*.ods)|Ficheiro CSV (*.csv);;Livro do Excel (*.xlsx);;Livro do Excel 97-2003 (*.xls);;Folha de cálculo OpenDocument (*.ods)|Archivo CSV (*.csv);;Libro de Excel (*.xlsx);;Libro de Excel 97-2003 (*.xls);;Hoja de cálculo OpenDocument (*.ods)
+The table is too large for this file format.|Die Tabelle ist für dieses Dateiformat zu groß.|Le tableau est trop grand pour ce format de fichier.|La tabella è troppo grande per questo formato di file.|De tabel is te groot voor deze bestandsindeling.|A tabela é demasiado grande para este formato de ficheiro.|La tabla es demasiado grande para este formato de archivo.
+Audio or video...|Audio oder Video...|Audio ou vidéo...|Audio o video...|Audio of video...|Áudio ou vídeo...|Audio o vídeo...
+Insert audio or video|Audio oder Video einfügen|Insérer un audio ou une vidéo|Inserisci audio o video|Audio of video invoegen|Inserir áudio ou vídeo|Insertar audio o vídeo
+The file is larger than 40 MiB.|Die Datei ist größer als 40 MiB.|Le fichier dépasse 40 Mio.|Il file è più grande di 40 MiB.|Het bestand is groter dan 40 MiB.|O ficheiro é maior do que 40 MiB.|El archivo supera los 40 MiB.
+audio and video (only their pictures are kept)|Audio und Video (nur ihre Bilder bleiben erhalten)|audio et vidéo (seules leurs images sont conservées)|audio e video (restano solo le loro immagini)|audio en video (alleen hun afbeeldingen blijven behouden)|áudio e vídeo (só as suas imagens são mantidas)|audio y vídeo (solo se conservan sus imágenes)
+Audio and video (%1);;All files (*)|Audio und Video (%1);;Alle Dateien (*)|Audio et vidéo (%1);;Tous les fichiers (*)|Audio e video (%1);;Tutti i file (*)|Audio en video (%1);;Alle bestanden (*)|Áudio e vídeo (%1);;Todos os ficheiros (*)|Audio y vídeo (%1);;Todos los archivos (*)
+Cannot be played|Kann nicht abgespielt werden|Lecture impossible|Impossibile riprodurre|Kan niet worden afgespeeld|Não é possível reproduzir|No se puede reproducir
+Playing audio and video needs Qt Multimedia, which this build of WordSpace does not have.|Zum Abspielen von Audio und Video wird Qt Multimedia benötigt, das in diesem WordSpace-Build fehlt.|La lecture audio et vidéo nécessite Qt Multimedia, absent de cette version de WordSpace.|La riproduzione di audio e video richiede Qt Multimedia, assente in questa build di WordSpace.|Voor het afspelen van audio en video is Qt Multimedia nodig, dat in deze build van WordSpace ontbreekt.|A reprodução de áudio e vídeo requer o Qt Multimedia, que esta compilação do WordSpace não tem.|La reproducción de audio y vídeo necesita Qt Multimedia, que esta compilación de WordSpace no tiene.
+Dictate|Diktieren|Dicter|Detta|Dicteren|Ditar|Dictar
+Start the dictation of macOS with its keyboard shortcut (by default press the Fn or Globe key twice). The text is typed at the cursor.|Starten Sie das Diktat von macOS mit seinem Tastaturkurzbefehl (standardmäßig zweimal die Fn- bzw. Globus-Taste drücken). Der Text wird an der Cursorposition eingefügt.|Lancez la dictée de macOS avec son raccourci clavier (par défaut, appuyez deux fois sur la touche Fn ou Globe). Le texte est saisi à la position du curseur.|Avvia la dettatura di macOS con la sua scorciatoia da tastiera (per impostazione predefinita premi due volte il tasto Fn o Globo). Il testo viene inserito nella posizione del cursore.|Start het dicteren van macOS met de sneltoets (standaard twee keer op de Fn- of wereldbol-toets drukken). De tekst wordt bij de cursor getypt.|Inicie o ditado do macOS com o atalho de teclado (por predefinição, prima duas vezes a tecla Fn ou Globo). O texto é escrito na posição do cursor.|Inicie el dictado de macOS con su atajo de teclado (de forma predeterminada, pulse dos veces la tecla Fn o Globo). El texto se escribe en la posición del cursor.
+This operating system has no speech recognition that WordSpace can use.|Dieses Betriebssystem hat keine Spracherkennung, die WordSpace nutzen kann.|Ce système d'exploitation n'a pas de reconnaissance vocale utilisable par WordSpace.|Questo sistema operativo non ha un riconoscimento vocale utilizzabile da WordSpace.|Dit besturingssysteem heeft geen spraakherkenning die WordSpace kan gebruiken.|Este sistema operativo não tem reconhecimento de voz que o WordSpace possa usar.|Este sistema operativo no tiene un reconocimiento de voz que WordSpace pueda usar.
+Types what you say, with the speech recognition of the operating system|Schreibt, was Sie sagen – mit der Spracherkennung des Betriebssystems|Saisit ce que vous dites, avec la reconnaissance vocale du système d'exploitation|Scrive ciò che dici, con il riconoscimento vocale del sistema operativo|Typt wat u zegt, met de spraakherkenning van het besturingssysteem|Escreve o que diz, com o reconhecimento de voz do sistema operativo|Escribe lo que dice, con el reconocimiento de voz del sistema operativo
+Word 97-2003 document (*.doc)|Word-97-2003-Dokument (*.doc)|Document Word 97-2003 (*.doc)|Documento Word 97-2003 (*.doc)|Word 97-2003-document (*.doc)|Documento do Word 97-2003 (*.doc)|Documento de Word 97-2003 (*.doc)
+The Word 97-2003 document is damaged, encrypted or uses unsupported features.|Das Word-97-2003-Dokument ist beschädigt, verschlüsselt oder verwendet nicht unterstützte Funktionen.|Le document Word 97-2003 est endommagé, chiffré ou utilise des fonctions non prises en charge.|Il documento Word 97-2003 è danneggiato, crittografato o usa funzioni non supportate.|Het Word 97-2003-document is beschadigd, versleuteld of gebruikt niet-ondersteunde functies.|O documento do Word 97-2003 está danificado, encriptado ou usa funcionalidades não suportadas.|El documento de Word 97-2003 está dañado, cifrado o usa funciones no compatibles.
+PDF files are saved with the PDF export.|PDF-Dateien werden über den PDF-Export gespeichert.|Les fichiers PDF sont enregistrés avec l'export PDF.|I file PDF vengono salvati con l'esportazione PDF.|PDF-bestanden worden opgeslagen met de PDF-export.|Os ficheiros PDF são guardados com a exportação para PDF.|Los archivos PDF se guardan con la exportación a PDF.
+The PDF file is damaged, protected by a password or uses unsupported features.|Die PDF-Datei ist beschädigt, durch ein Kennwort geschützt oder verwendet nicht unterstützte Funktionen.|Le fichier PDF est endommagé, protégé par un mot de passe ou utilise des fonctions non prises en charge.|Il file PDF è danneggiato, protetto da password o usa funzioni non supportate.|Het PDF-bestand is beschadigd, met een wachtwoord beveiligd of gebruikt niet-ondersteunde functies.|O ficheiro PDF está danificado, protegido por palavra-passe ou usa funcionalidades não suportadas.|El archivo PDF está dañado, protegido con contraseña o usa funciones no compatibles.
+This build of WordSpace cannot open PDF files (Qt PDF is missing).|Dieser WordSpace-Build kann keine PDF-Dateien öffnen (Qt PDF fehlt).|Cette version de WordSpace ne peut pas ouvrir de fichiers PDF (Qt PDF manque).|Questa build di WordSpace non può aprire file PDF (manca Qt PDF).|Deze build van WordSpace kan geen PDF-bestanden openen (Qt PDF ontbreekt).|Esta compilação do WordSpace não consegue abrir ficheiros PDF (falta o Qt PDF).|Esta compilación de WordSpace no puede abrir archivos PDF (falta Qt PDF).
+Start numbering at:|Nummerierung beginnen bei:|Commencer la numérotation à :|Inizia la numerazione da:|Nummering beginnen bij:|Iniciar a numeração em:|Iniciar la numeración en:
+Page break|Seitenumbruch|Saut de page|Interruzione di pagina|Pagina-einde|Quebra de página|Salto de página
+Pages|Seiten|Pages|Pagine|Pagina's|Páginas|Páginas
+WordSpace document|WordSpace-Dokument|Document WordSpace|Documento WordSpace|WordSpace-document|Documento WordSpace|Documento de WordSpace
+Password|Passwort|Mot de passe|Password|Wachtwoord|Palavra-passe|Contraseña
+"%1" is protected by a password. Password:|„%1“ ist mit einem Passwort geschützt. Passwort:|« %1 » est protégé par un mot de passe. Mot de passe :|"%1" è protetto da una password. Password:|"%1" is met een wachtwoord beveiligd. Wachtwoord:|"%1" está protegido por uma palavra-passe. Palavra-passe:|"%1" está protegido con una contraseña. Contraseña:
+Find|Suchen|Rechercher|Trova|Zoeken|Localizar|Buscar
+Find text on the pages (Ctrl+F)|Text auf den Seiten suchen (Strg+F)|Rechercher du texte dans les pages (Ctrl+F)|Trova testo nelle pagine (Ctrl+F)|Tekst op de pagina's zoeken (Ctrl+F)|Localizar texto nas páginas (Ctrl+F)|Buscar texto en las páginas (Ctrl+F)
+Page width|Seitenbreite|Largeur de page|Larghezza pagina|Paginabreedte|Largura da página|Ancho de página
+Edit as text|Als Text bearbeiten|Modifier comme texte|Modifica come testo|Als tekst bewerken|Editar como texto|Editar como texto
+Turns the pages into a text document that can be edited freely|Wandelt die Seiten in ein frei bearbeitbares Textdokument um|Transforme les pages en un document texte librement modifiable|Trasforma le pagine in un documento di testo liberamente modificabile|Zet de pagina's om in een vrij bewerkbaar tekstdocument|Converte as páginas num documento de texto livremente editável|Convierte las páginas en un documento de texto editable libremente
+Edit|Bearbeiten|Modifier|Modifica|Bewerken|Editar|Editar
+PDF|PDF|PDF|PDF|PDF|PDF|PDF
+Find:|Suchen:|Rechercher :|Trova:|Zoeken:|Localizar:|Buscar:
+Previous|Zurück|Précédent|Precedente|Vorige|Anterior|Anterior
+Next|Weiter|Suivant|Successivo|Volgende|Seguinte|Siguiente
+Not found|Nicht gefunden|Introuvable|Non trovato|Niet gevonden|Não encontrado|No encontrado
+Add text|Text hinzufügen|Ajouter du texte|Aggiungi testo|Tekst toevoegen|Adicionar texto|Añadir texto
+Click on a line of text to change it|Auf eine Textzeile klicken, um sie zu ändern|Cliquez sur une ligne de texte pour la modifier|Fai clic su una riga di testo per modificarla|Klik op een tekstregel om deze te wijzigen|Clique numa linha de texto para a alterar|Haga clic en una línea de texto para cambiarla
+Click on a picture or an annotation to remove it|Auf ein Bild oder eine Anmerkung klicken, um es zu entfernen|Cliquez sur une image ou une annotation pour la supprimer|Fai clic su un'immagine o un'annotazione per rimuoverla|Klik op een afbeelding of aantekening om deze te verwijderen|Clique numa imagem ou anotação para a remover|Haga clic en una imagen o anotación para quitarla
+Click on the page to add a note|Auf die Seite klicken, um eine Notiz hinzuzufügen|Cliquez sur la page pour ajouter une note|Fai clic sulla pagina per aggiungere una nota|Klik op de pagina om een notitie toe te voegen|Clique na página para adicionar uma nota|Haga clic en la página para añadir una nota
+Click on the page to write new text there|Auf die Seite klicken, um dort neuen Text zu schreiben|Cliquez sur la page pour y écrire du texte|Fai clic sulla pagina per scrivervi nuovo testo|Klik op de pagina om daar nieuwe tekst te schrijven|Clique na página para escrever texto novo|Haga clic en la página para escribir texto nuevo
+Delete page|Seite löschen|Supprimer la page|Elimina pagina|Pagina verwijderen|Eliminar página|Eliminar página
+Delete text|Text löschen|Supprimer le texte|Elimina testo|Tekst verwijderen|Eliminar texto|Eliminar texto
+Delete the current page?|Die aktuelle Seite löschen?|Supprimer la page actuelle ?|Eliminare la pagina corrente?|De huidige pagina verwijderen?|Eliminar a página atual?|¿Eliminar la página actual?
+Deletes the selected text; the rest of the page keeps its layout|Löscht den markierten Text; der Rest der Seite behält sein Layout|Supprime le texte sélectionné ; le reste de la page garde sa mise en page|Elimina il testo selezionato; il resto della pagina mantiene il layout|Verwijdert de geselecteerde tekst; de rest van de pagina behoudt de opmaak|Elimina o texto selecionado; o resto da página mantém o esquema|Elimina el texto seleccionado; el resto de la página conserva su diseño
+Document|Dokument|Document|Documento|Document|Documento|Documento
+Edit text|Text bearbeiten|Modifier le texte|Modifica testo|Tekst bewerken|Editar texto|Editar texto
+Highlight|Hervorheben|Surligner|Evidenzia|Markeren|Realçar|Resaltar
+Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Bilder (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Immagini (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Afbeeldingen (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Imagens (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)|Imágenes (*.png *.jpg *.jpeg *.bmp *.gif *.webp *.svg)
+Insert page|Seite einfügen|Insérer une page|Inserisci pagina|Pagina invoegen|Inserir página|Insertar página
+Insert picture|Bild einfügen|Insérer une image|Inserisci immagine|Afbeelding invoegen|Inserir imagem|Insertar imagen
+Inserts a blank page after the current page|Fügt nach der aktuellen Seite eine leere Seite ein|Insère une page vierge après la page actuelle|Inserisce una pagina vuota dopo quella corrente|Voegt een lege pagina in na de huidige pagina|Insere uma página em branco depois da atual|Inserta una página en blanco después de la actual
+Move down|Nach unten|Descendre|Sposta giù|Omlaag|Mover para baixo|Bajar
+Move up|Nach oben|Monter|Sposta su|Omhoog|Mover para cima|Subir
+Note|Notiz|Note|Nota|Notitie|Nota|Nota
+Page|Seite|Page|Pagina|Pagina|Página|Página
+Properties|Eigenschaften|Propriétés|Proprietà|Eigenschappen|Propriedades|Propiedades
+Remove object|Objekt entfernen|Supprimer l'objet|Rimuovi oggetto|Object verwijderen|Remover objeto|Quitar objeto
+Select|Auswählen|Sélectionner|Seleziona|Selecteren|Selecionar|Seleccionar
+Strike out|Durchstreichen|Barrer|Barra|Doorhalen|Rasurar|Tachar
+The picture could not be inserted.|Das Bild konnte nicht eingefügt werden.|L'image n'a pas pu être insérée.|Impossibile inserire l'immagine.|De afbeelding kon niet worden ingevoegd.|Não foi possível inserir a imagem.|No se pudo insertar la imagen.
+Author:|Autor:|Auteur :|Autore:|Auteur:|Autor:|Autor:
+Color...|Farbe...|Couleur...|Colore...|Kleur...|Cor...|Color...
+Document properties|Dokumenteigenschaften|Propriétés du document|Proprietà del documento|Documenteigenschappen|Propriedades do documento|Propiedades del documento
+Keywords:|Stichwörter:|Mots-clés :|Parole chiave:|Trefwoorden:|Palavras-chave:|Palabras clave:
+PDF version: %1|PDF-Version: %1|Version PDF : %1|Versione PDF: %1|PDF-versie: %1|Versão PDF: %1|Versión PDF: %1
+Subject:|Thema:|Sujet :|Oggetto:|Onderwerp:|Assunto:|Asunto:
+Text of the note:|Text der Notiz:|Texte de la note :|Testo della nota:|Tekst van de notitie:|Texto da nota:|Texto de la nota:
+Document sent to the printer|Dokument an den Drucker gesendet|Document envoyé à l'imprimante|Documento inviato alla stampante|Document naar de printer verzonden|Documento enviado para a impressora|Documento enviado a la impresora
+Print|Drucken|Imprimer|Stampa|Afdrukken|Imprimir|Imprimir
+Print...|Drucken...|Imprimer...|Stampa...|Afdrukken...|Imprimir...|Imprimir...
+The document could not be printed.|Das Dokument konnte nicht gedruckt werden.|Le document n'a pas pu être imprimé.|Impossibile stampare il documento.|Het document kon niet worden afgedrukt.|Não foi possível imprimir o documento.|No se pudo imprimir el documento.
+%1 replaced|%1 ersetzt|%1 remplacé(s)|%1 sostituiti|%1 vervangen|%1 substituído(s)|%1 reemplazado(s)
+Cancel|Abbrechen|Annuler|Annulla|Annuleren|Cancelar|Cancelar
+OK|OK|OK|OK|OK|OK|Aceptar
+Characters (without spaces)|Zeichen (ohne Leerzeichen)|Caractères (sans espaces)|Caratteri (spazi esclusi)|Tekens (zonder spaties)|Caracteres (sem espaços)|Caracteres (sin espacios)
+Columns:|Spalten:|Colonnes :|Colonne:|Kolommen:|Colunas:|Columnas:
+Rows:|Zeilen:|Lignes :|Righe:|Rijen:|Linhas:|Filas:
+Don't save|Nicht speichern|Ne pas enregistrer|Non salvare|Niet opslaan|Não guardar|No guardar
+Link...|Link...|Lien...|Collegamento...|Koppeling...|Ligação...|Vínculo...
+Links|Links|Liens|Collegamenti|Koppelingen|Ligações|Vínculos
+Match case|Groß-/Kleinschreibung beachten|Respecter la casse|Maiuscole/minuscole|Hoofdlettergevoelig|Diferenciar maiúsculas|Coincidir mayúsculas
+Replace|Ersetzen|Remplacer|Sostituisci|Vervangen|Substituir|Reemplazar
+Replace all|Alle ersetzen|Tout remplacer|Sostituisci tutto|Alles vervangen|Substituir tudo|Reemplazar todo
+Replace with|Ersetzen durch|Remplacer par|Sostituisci con|Vervangen door|Substituir por|Reemplazar con
+Size...|Größe...|Taille...|Dimensioni...|Grootte...|Tamanho...|Tamaño...
+This file format is not supported yet: %1|Dieses Dateiformat wird noch nicht unterstützt: %1|Ce format de fichier n'est pas encore pris en charge : %1|Questo formato di file non è ancora supportato: %1|Deze bestandsindeling wordt nog niet ondersteund: %1|Este formato de ficheiro ainda não é suportado: %1|Este formato de archivo aún no es compatible: %1
+Word count|Wörter zählen|Statistiques|Conteggio parole|Woorden tellen|Contar palavras|Contar palabras
