@@ -9,7 +9,7 @@ import { el, icon, dialog, message, confirm, prompt, pickColor, popupMenu, toast
 import { Editor, placeCaret } from './editor.js';
 import { PageView, PAPER_SIZES, defaultHeaderFooter, defaultPage } from './pages.js';
 import { Ribbon, matchesShortcut } from './ribbon.js';
-import { StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
+import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
 import { parseHtml, writeHtml } from './formats/html.js';
@@ -19,9 +19,10 @@ import * as tables from './tables.js';
 import * as images from './images.js';
 import { findAll, findNext, replaceRange, selectRange } from './find.js';
 import {
-  cropDialog, fontDialog, headerFooterOptionsDialog, insertTableDialog, pageSetupDialog, settingsDialog, shapeDialog,
-  styleDialog, styleLabel,
+  cropDialog, fontDialog, headerFooterOptionsDialog, insertTableDialog, noteOptionsDialog, pageSetupDialog, settingsDialog,
+  shapeDialog, styleDialog, styleLabel,
 } from './dialogs.js';
+import { createMark, defaultNoteFormats, noteCss } from './notes.js';
 
 const ws = window.ws;
 const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
@@ -105,7 +106,44 @@ async function loadFonts() {
 }
 
 function applyStyles() {
-  styleElement.textContent = CONTENT_CSS + '\n' + doc.styles.css('#editor');
+  const normal = doc.styles.get('normal');
+  styleElement.textContent = CONTENT_CSS + '\n' + doc.styles.css('#editor') + '\n' +
+    noteCss('#editor', view.noteFormats) + '\n' +
+    `#notes-layer { font-family: ${normal.family ? quoteFamily(normal.family) + ', ' : ''}${DEFAULT_FONT}; }`;
+}
+
+// ---------------------------------------------------------------------------
+// Footnotes and endnotes
+// ---------------------------------------------------------------------------
+
+function insertNote(kind) {
+  if (view.mode === 'read') return;
+  if (!editor.hasFocusInside()) editor.focus();
+  const mark = createMark(kind, '');
+  editor.edit(() => {
+    const r = editor.range();
+    if (!r) return;
+    r.deleteContents();
+    r.insertNode(mark);
+    const after = document.createRange();
+    after.setStartAfter(mark);
+    after.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(after);
+  });
+  if (!mark.isConnected) return;
+  view.layoutNow();
+  view.focusNote(mark);
+}
+
+async function noteOptions() {
+  const result = await noteOptionsDialog(view.noteFormats);
+  if (!result || (result.foot === view.noteFormats.foot && result.end === view.noteFormats.end)) return;
+  view.noteFormats = result;
+  applyStyles();
+  view.layoutNow();
+  markModified(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +252,9 @@ function buildCommands() {
     pageNumber: cmd(t('Page number'), 'pagenumber', () => pageNumberMenu()),
     hfOptions: cmd(t('Options...'), 'settings', () => headerFooterOptions()),
     toc: cmd(t('Table of contents'), 'toc', () => insertToc()),
+    footnote: cmd(t('Footnote'), 'footnote', () => insertNote('foot'), { shortcut: 'Mod+Alt+F' }),
+    endnote: cmd(t('Endnote'), 'endnote', () => insertNote('end'), { shortcut: 'Mod+Alt+D' }),
+    noteOptions: cmd(t('Note numbering...'), 'noteoptions', () => noteOptions()),
 
     pageSetup: cmd(t('Page setup...'), 'pagesetup', () => pageSetup()),
     portrait: cmd(t('Portrait'), 'portrait', () => setOrientation('portrait'), { checked: () => view.page.orientation === 'portrait' }),
@@ -355,6 +396,7 @@ function buildRibbon() {
 
   ribbon.addTab('references', t('References'), [
     { label: t('Table of contents'), items: ['toc'] },
+    { label: t('Footnotes'), items: ['footnote', 'endnote', { small: ['noteOptions'] }] },
   ]);
 
   spaceBeforeBox = el('input', { type: 'number', class: 'rb-spacing', min: 0, max: 500, step: 1, title: t('Space before'),
@@ -947,6 +989,7 @@ function startHeaderFooterEditing(node) {
   view.hfEditing = { node, part, kind };
   node.innerHTML = view.hf[part][kind] || '<p><br></p>';
   node.contentEditable = 'true';
+  editor.areas.add(node);
   node.classList.add('editing');
   document.body.classList.add('hf-editing');
   node.focus();
@@ -975,6 +1018,7 @@ function finishHeaderFooterEditing() {
     markModified(true);
   }
   node.contentEditable = 'false';
+  editor.areas.delete(node);
   node.classList.remove('editing');
   document.body.classList.remove('hf-editing');
   view.hfEditing = null;
@@ -1357,6 +1401,7 @@ function newDocument() {
   doc.lineEnding = null;
   view.page = defaultPage();
   view.hf = defaultHeaderFooter();
+  view.noteFormats = defaultNoteFormats();
   applyStyles();
   fillStyleGallery();
   editor.setHtml('<p><br></p>');
@@ -1406,7 +1451,7 @@ function extensionOf(p) {
 
 function documentState() {
   return {
-    html: editor.html(), page: view.page, hf: view.hf, styles: doc.styles, extras: doc.extras,
+    html: editor.html(), page: view.page, hf: view.hf, noteFormats: view.noteFormats, styles: doc.styles, extras: doc.extras,
     lang: (settings.spellLanguages || [])[0] || language(),
   };
 }
@@ -1479,6 +1524,7 @@ async function loadFile(file) {
     doc.settingsModified = false;
     view.page = parsed.page || defaultPage();
     view.hf = parsed.hf || defaultHeaderFooter();
+    view.noteFormats = parsed.noteFormats || defaultNoteFormats();
     applyStyles();
     fillStyleGallery();
     editor.setHtml(parsed.html || '<p><br></p>');
@@ -1537,7 +1583,7 @@ async function save(askForPath) {
         t('This document contains formatting that plain text cannot store. Save it anyway?'))) return false;
       const ending = settings.lineEndings === 'crlf' ? '\r\n' : settings.lineEndings === 'lf' ? '\n'
         : doc.lineEnding || (info.platform === 'win32' ? '\r\n' : '\n');
-      data = htmlToText(state.html, ending);
+      data = htmlToText(state.html, ending, state.noteFormats);
     }
     await ws.writeFile(path, data);
   } catch (err) {
@@ -1559,10 +1605,20 @@ async function warnLostFeatures(formatName, state) {
   const lost = [];
   const hf = state.hf;
   if (['header', 'footer'].some((p) => hf[p].primary || hf[p].first || hf[p].even)) lost.push(t('headers and footers'));
-  if (state.extras.some((x) => x.startsWith('<notes'))) lost.push(t('footnotes and endnotes'));
   if (state.extras.some((x) => x.startsWith('<comments'))) lost.push(t('comments'));
   if (!lost.length) return true;
   return confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', formatName, lost.join(', ')));
+}
+
+// The pages for printing and PDF, laid out by the page view (in the print layout).
+function printDocumentHtml() {
+  if (view.hfEditing) finishHeaderFooterEditing();
+  const mode = view.mode;
+  if (!view.printLayout) view.setMode('print');
+  else view.layoutNow();
+  const html = printHtml(view, documentState(), doc.name.replace(/\.[^.]+$/, ''));
+  if (mode !== view.mode) view.setMode(mode);
+  return html;
 }
 
 async function exportPdf() {
@@ -1570,7 +1626,7 @@ async function exportPdf() {
   const path = await ws.saveDialog(`${base}.pdf`, [{ name: plain(t('PDF document (*.pdf)')).replace(/\s*\(.*\)$/, ''), extensions: ['pdf'] }]);
   if (!path) return;
   try {
-    await ws.exportPdf(printHtml(documentState(), doc.name.replace(/\.[^.]+$/, '')), path);
+    await ws.exportPdf(printDocumentHtml(), path);
     toast(t('PDF exported'));
   } catch (err) {
     message(t('Export as PDF'), `${t('The PDF file could not be written.')}\n${String(err?.message || err)}`);
@@ -1578,8 +1634,7 @@ async function exportPdf() {
 }
 
 async function printDocument() {
-  if (view.hfEditing) finishHeaderFooterEditing();
-  const result = await ws.print(printHtml(documentState(), doc.name.replace(/\.[^.]+$/, '')));
+  const result = await ws.print(printDocumentHtml());
   if (result?.success) toast(t('Document sent to the printer'));
   else if (result && result.reason && !/cancel/i.test(result.reason)) message(t('Print'), t('The document could not be printed.'));
 }

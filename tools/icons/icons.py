@@ -155,8 +155,8 @@ I['printer'] = ('<path d="M6 7.5V3h8v4.5" ' + S + '/>'
                 '<circle cx="14.8" cy="10" r=".8" fill="{ac}"/>')
 I['properties'] = (PAGE + '<circle cx="10" cy="12" r="3" ' + A + '/><path d="M10 10.8v2.6" ' + A + '/>')
 
-LIGHT = {'fg': '#424242', 'ac': '#185ABD', 'rd': '#D13438', 'bg': '#FFFFFF'}
-DARK = {'fg': '#D6D6D6', 'ac': '#6CA8F5', 'rd': '#F1707B', 'bg': '#2B2B2B'}
+LIGHT = {'fg': '#424242', 'ac': '#009933', 'rd': '#D13438', 'bg': '#FFFFFF'}
+DARK = {'fg': '#D6D6D6', 'ac': '#00CC66', 'rd': '#F1707B', 'bg': '#2B2B2B'}
 def svg(name, colors):
     body = I[name]
     for k, v in colors.items():
@@ -166,8 +166,15 @@ I['outline'] = ('<rect x="2.5" y="3" width="3" height="3" rx=".6" fill="{ac}"/><
                 '<rect x="5.5" y="8.5" width="3" height="3" rx=".6" fill="{ac}"/><path d="M11 10h6" ' + S + '/>'
                 '<rect x="5.5" y="14" width="3" height="3" rx=".6" fill="{ac}"/><path d="M11 15.5h6" ' + S + '/>')
 I['bold'] = txt(10, 15.5, 'B', 14, 'bold')
-I['app'] = ('<rect x="1.5" y="1.5" width="17" height="17" rx="3" fill="#185ABD"/>'
-            '<path d="M5 6l2.3 8 2.7-6 2.7 6 2.3-8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')
+# The program icon (WordSpace - Icon Nutzversion), in the coordinates of its drawing scaled to 20 x 20.
+I['app'] = ('<defs><linearGradient id="ws-app-gradient" gradientUnits="userSpaceOnUse" x1="87867.9" y1="87868" x2="512132" y2="512132">'
+            '<stop offset="0" stop-color="#009933"/><stop offset="1" stop-color="#00CC66"/></linearGradient></defs>'
+            '<g transform="scale(0.0000333333)">'
+            '<path fill="url(#ws-app-gradient)" d="M99999.9 0l400000.1 0c55000,0 100000,44999.9 100000,99999.9l0 400000.2c0,55000 -45000,99999.9 -100000,99999.9l-400000.1 0c-55000,0 -99999.9,-44999.9 -99999.9,-99999.9l0 -400000.2c0,-55000 44999.9,-99999.9 99999.9,-99999.9z"/>'
+            '<polygon fill="#FFFFFF" points="349941.3,425058.7 399941.3,425058.7 424941.3,375058.8 449941.3,325058.7 474941.3,375058.8 499941.3,425058.7 549941.3,425058.7 549941.3,175058.7 499941.3,175058.7 499941.3,325058.8 449941.3,225058.7 399941.3,325058.8 399941.3,175058.7 349941.3,175058.7"/>'
+            '<rect fill="#FFFFFF" x="49941.3" y="175058.6" width="250000" height="50000"/>'
+            '<rect fill="#FFFFFF" x="49941.3" y="275058.6" width="250000" height="50000"/>'
+            '<rect fill="#FFFFFF" x="49941.3" y="375058.6" width="250000" height="50000"/></g>')
 I['zoom'] = '<circle cx="8.5" cy="8.5" r="5.5" ' + S + '/><path d="M12.5 12.5l5 5" ' + S + '/><path d="M6 8.5h5" ' + A + '/>'
 I['fontdialog'] = (txt(8, 13, 'A', 12) + '<rect x="11.5" y="11.5" width="6" height="6" rx="1" fill="{bg}" stroke="{fg}" stroke-width="1.1"/>'
                    '<path d="M13.3 13.3l2.6 2.6M15.9 13.9v2h-2" ' + A + '/>')

@@ -6,6 +6,7 @@
 
 import { escapeHtml } from '../ui.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { defaultNoteFormats, kindOf, noteLabels, noteMarks } from '../notes.js';
 
 export function decodeText(bytes) {
   // UTF-8 with or without byte order mark; UTF-16 with byte order mark.
@@ -27,9 +28,19 @@ export function parseText(text) {
 }
 
 // The text of the document: paragraphs, list items and table rows become lines.
-export function htmlToText(html, lineEnding = '\n') {
+export function htmlToText(html, lineEnding = '\n', noteFormats = defaultNoteFormats()) {
   const holder = document.createElement('div');
   holder.append(sanitizeFragment(html));
+  // Notes: the mark becomes [label], the text of the notes follows the document.
+  const notes = { foot: [], end: [] };
+  const labels = noteLabels(holder, noteFormats);
+  for (const mark of noteMarks(holder)) {
+    const label = labels.get(mark);
+    const text = document.createElement('div');
+    text.append(sanitizeFragment(mark.dataset.note || ''));
+    notes[kindOf(mark)].push(`[${label}] ${[...text.children].map(inlineText).join(' ').trim() || inlineText(text)}`);
+    mark.replaceWith(`[${label}]`);
+  }
   const lines = [];
   const visit = (node, prefix) => {
     for (const child of node.children) {
@@ -57,6 +68,10 @@ export function htmlToText(html, lineEnding = '\n') {
     }
   };
   visit(holder, '');
+  for (const kind of ['foot', 'end']) {
+    if (!notes[kind].length) continue;
+    lines.push('', '____________', ...notes[kind]);
+  }
   return lines.join(lineEnding) + lineEnding;
 }
 

@@ -1,20 +1,65 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 PAD Office contributors
 //
-// Printing and PDF export. The document is written as a stand-alone HTML page with the page
-// size and margins (@page); the main process lets Chromium lay it out into pages and print it
-// or write a PDF file (with text, links, tags and the outline of the headings).
-// Headers and footers become the header and footer templates of Chromium, where {PAGE} and
-// {PAGES} are the page number and the number of pages.
+// Printing and PDF export. The pages are written exactly as the page view shows them: every
+// page is a block of the paper size with the paragraphs (or the parts of paragraphs) of that
+// page, its header and footer, its footnotes and the endnotes that stand on it. A paragraph
+// that the page view splits between two lines is split at the same place. The main process
+// prints the result or writes a PDF file (with text, links, tags and the outline of the headings).
 
-import { CONTENT_CSS, PRINT_CSS } from './content-css.js';
-import { pageSizeMm } from './pages.js';
+import { CONTENT_CSS } from './content-css.js';
+import { PAGE_GAP, pageSizeMm } from './pages.js';
 import { escapeHtml } from './ui.js';
-import { sanitizeFragment } from './sanitize.js';
+import { noteLabels } from './notes.js';
 
-export function printHtml(doc, title) {
-  const [w, h] = pageSizeMm(doc.page);
-  const m = doc.page.margins;
+const HF_FONT = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif';
+
+// view: the PageView in print layout, after a layout. doc: {styles, lang}.
+export function printHtml(view, doc, title) {
+  const g = view.geometry();
+  const step = g.H + PAGE_GAP;
+  const [wMm, hMm] = pageSizeMm(view.page);
+  const root = view.editor.root;
+  const labels = noteLabels(root, view.noteFormats);
+  const pages = Array.from({ length: view.pageCount }, () => ({ body: [], notes: [], rules: [] }));
+  const clampPage = (p) => Math.max(0, Math.min(pages.length - 1, p));
+
+  for (const m of view.measured || []) {
+    const unit = m.el;
+    // a few pixels of tolerance: margins are rounded by the layout
+    const page = clampPage(Math.floor((m.finalTop + 3) / step));
+    const labelled = labelledClone(unit, labels);
+    const parts = splitAtSpacers(labelled);
+    parts.forEach((part, k) => {
+      cleanPart(part, k > 0);
+      pages[clampPage(page + k)].body.push({ part, unit, continued: k > 0 });
+    });
+  }
+
+  for (const { mark, page, top } of view.notePlacement.items) {
+    const item = view.noteItems.get(mark);
+    if (!item || !pages[page]) continue;
+    pages[page].notes.push(`<div class="ws-note-item" style="position:absolute;left:${g.ml}px;top:${g.mt + top - page * step}px;width:${g.contentW}px">` +
+      `<span class="ws-note-label">${escapeHtml(labels.get(mark) || '')}</span><div class="ws-note-text">${item.querySelector('.ws-note-text').innerHTML}</div></div>`);
+  }
+  const rule = (top, page) => {
+    if (pages[page]) pages[page].rules.push(`<div class="ws-note-rule" style="left:${g.ml}px;top:${g.mt + top - page * step - 7}px"></div>`);
+  };
+  for (const area of view.notePlacement.areas) rule(area.top, area.page);
+  if (view.notePlacement.endArea) rule(view.notePlacement.endArea.top + 14, view.notePlacement.endArea.page);
+
+  const sheets = pages.map((page, i) => {
+    const header = view.fillFields(view.partHtml('header', i).html, i);
+    const footer = view.fillFields(view.partHtml('footer', i).html, i);
+    return `<div class="ws-page">
+<div class="ws-hf" style="left:${g.ml}px;right:${g.mr}px;bottom:${g.H - g.mt + 8}px">${header}</div>
+<div class="ws-doc ws-body" style="left:${g.ml}px;top:${g.mt}px;width:${g.contentW}px">${bodyHtml(page.body, root)}</div>
+<div class="ws-doc">${page.rules.join('')}${page.notes.join('')}</div>
+<div class="ws-hf" style="left:${g.ml}px;right:${g.mr}px;top:${g.H - g.mb + 8}px">${footer}</div>
+</div>`;
+  });
+
+  const normal = doc.styles.get('normal');
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(doc.lang || 'en')}">
 <head>
@@ -22,72 +67,109 @@ export function printHtml(doc, title) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
 <title>${escapeHtml(title || '')}</title>
 <style>
-@page { size: ${w}mm ${h}mm; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm; }
-${headerFooterCss(doc.hf)}
+@page { size: ${wMm}mm ${hMm}mm; margin: 0; }
+html, body { margin: 0; padding: 0; background: #fff; }
+.ws-page { position: relative; width: ${wMm}mm; height: ${hMm}mm; overflow: hidden; break-after: page; }
+.ws-page:last-child { break-after: auto; }
+.ws-body { position: absolute; display: flow-root; }
+.ws-hf { position: absolute; color: #000; font-family: ${HF_FONT}; font-size: 10pt; }
+.ws-hf p { margin: 0; }
 ${CONTENT_CSS}
-${PRINT_CSS}
-${doc.styles.css('.ws-doc')}
+${doc.styles.css('.ws-body')}
+.ws-body sup.ws-note::after { content: attr(data-label); }
+.ws-body .ws-cont { counter-increment: list-item 0 ws-ml 0; list-style-type: none; }
+.ws-body .ws-cont::before { content: none !important; }
+.ws-doc .ws-note-item { font-family: ${normal.family ? `"${normal.family.replace(/["\\<>;{}]/g, '')}", ` : ''}${HF_FONT}; }
 </style>
 </head>
-<body><div class="ws-doc">${doc.html}</div>${footnotesHtml(doc)}</body>
+<body>${sheets.join('\n')}</body>
 </html>`;
 }
 
-// Notes of TextPAD files are kept, not edited; for printing their text is put at the end.
-function footnotesHtml(doc) {
-  const notes = (doc.extras || []).find((x) => x.startsWith('<notes'));
-  if (!notes) return '';
-  const xml = new DOMParser().parseFromString(notes, 'application/xml');
-  const items = [...xml.documentElement.children].filter((n) => n.nodeName === 'footnote' || n.nodeName === 'endnote');
-  if (!items.length) return '';
-  const lines = items.map((n, i) => `<p style="font-size:9pt;margin:0 0 2pt">${i + 1}. ${escapeHtml(n.textContent.trim())}</p>`);
-  return `<div class="ws-doc" style="border-top:1px solid #999;margin-top:12pt;padding-top:4pt">${lines.join('')}</div>`;
-}
-
-// Headers and footers as page margin boxes (@top-left ... @bottom-right). The text of the
-// header (or footer) goes into the box of its alignment; {PAGE} and {PAGES} become the counters
-// of Chromium. Different first and even pages use @page :first and :left.
-const COUNTER_STYLE = { arabic: 'decimal', roman: 'upper-roman', lowerRoman: 'lower-roman', lower: 'lower-alpha', upper: 'upper-alpha' };
-
-function marginBoxContent(html, format) {
-  const holder = document.createElement('div');
-  holder.append(sanitizeFragment(html || ''));
-  const blocks = [...holder.children].filter((b) => b.textContent.trim());
-  if (!blocks.length) return null;
-  const align = blocks[0].style.textAlign === 'center' ? 'center' : blocks[0].style.textAlign === 'right' ? 'right' : 'left';
-  const text = blocks.map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join('\n');
-  const style = COUNTER_STYLE[format] || 'decimal';
-  const parts = text.split(/(\{PAGE\}|\{PAGES\})/).filter(Boolean).map((part) => {
-    if (part === '{PAGE}') return `counter(page, ${style})`;
-    if (part === '{PAGES}') return `counter(pages, ${style})`;
-    return `"${part.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\A ')}"`;
+// A copy of a unit whose note marks carry their labels (the counters of the editor do not
+// continue from page to page in the printout).
+function labelledClone(unit, labels) {
+  const copy = unit.cloneNode(true);
+  const live = unit.querySelectorAll('sup.ws-note');
+  copy.querySelectorAll('sup.ws-note').forEach((mark, i) => {
+    mark.setAttribute('data-label', labels.get(live[i]) || '');
+    mark.removeAttribute('data-note');
   });
-  const first = blocks[0].querySelector('[style*="font-size"]');
-  return { align, content: parts.join(' '), size: first ? first.style.fontSize : '10pt' };
+  return copy;
 }
 
-function marginBoxes(hf, kind) {
-  const rules = [];
-  for (const part of ['header', 'footer']) {
-    const box = marginBoxContent(hf[part][kind], hf.numberFormat);
-    const edge = part === 'header' ? 'top' : 'bottom';
-    for (const align of ['left', 'center', 'right']) {
-      const name = `@${edge}-${align}`;
-      if (box && box.align === align) {
-        rules.push(`${name} { content: ${box.content}; font-family: Calibri, Carlito, Arial, sans-serif; ` +
-          `font-size: ${box.size}; color: #000; white-space: pre-wrap; vertical-align: ${edge === 'top' ? 'bottom' : 'top'}; ` +
-          `padding-${edge === 'top' ? 'bottom' : 'top'}: 4mm; }`);
-      } else {
-        rules.push(`${name} { content: none; }`);
-      }
+// The parts of a unit between its spacers (one part per page).
+function splitAtSpacers(unit) {
+  const count = unit.querySelectorAll('.ws-push').length;
+  if (!count) return [unit];
+  const parts = [];
+  for (let k = 0; k <= count; k++) {
+    const part = unit.cloneNode(true);
+    const spacers = part.querySelectorAll('.ws-push');
+    const r = document.createRange();
+    if (k < count) {
+      r.setStartBefore(spacers[k]);
+      r.setEnd(part, part.childNodes.length);
+      r.deleteContents();
     }
+    if (k > 0) {
+      r.setStart(part, 0);
+      r.setEndAfter(spacers[k - 1]);
+      r.deleteContents();
+    }
+    parts.push(part);
   }
-  return rules.join('\n');
+  return parts;
 }
 
-export function headerFooterCss(hf) {
-  const css = [`@page { ${marginBoxes(hf, 'primary')} }`];
-  if (hf.differentOddEven) css.push(`@page :left { ${marginBoxes(hf, 'even')} }`);
-  if (hf.differentFirstPage) css.push(`@page :first { ${marginBoxes(hf, 'first')} }`);
-  return css.join('\n');
+// Removes the helpers of the editor from a part.
+function cleanPart(part, continued) {
+  for (const spacer of part.querySelectorAll('.ws-push')) spacer.remove();
+  for (const node of [part, ...part.querySelectorAll('[data-pm]')]) {
+    if (!node.hasAttribute('data-pm')) continue;
+    const original = node.getAttribute('data-pm');
+    if (original) node.style.marginTop = original;
+    else node.style.removeProperty('margin-top');
+    node.removeAttribute('data-pm');
+  }
+  for (const node of [part, ...part.querySelectorAll('[contenteditable]')]) node.removeAttribute('contenteditable');
+  for (const node of part.querySelectorAll('.ws-cell-selected')) node.classList.remove('ws-cell-selected');
+  if (continued) {
+    part.style.textIndent = '0';
+    if (part.nodeName === 'LI') part.classList.add('ws-cont');
+  }
+}
+
+// The parts of one page as HTML. List items are put into a copy of their list that continues
+// the numbering; the first part of a page has no space above it.
+function bodyHtml(entries, root) {
+  const holder = document.createElement('div');
+  let list = null;
+  let listSource = null;
+  entries.forEach(({ part, unit, continued }, i) => {
+    if (i === 0) part.style.marginTop = '0';
+    const parent = unit.parentElement;
+    if (parent && parent !== root && (parent.nodeName === 'UL' || parent.nodeName === 'OL')) {
+      if (listSource !== parent) {
+        list = parent.cloneNode(false);
+        list.removeAttribute('data-pm');
+        listSource = parent;
+        const items = [...parent.children].filter((c) => c.nodeName === 'LI');
+        const index = items.indexOf(unit) + (continued ? 1 : 0);
+        if (parent.nodeName === 'OL' && index > 0) {
+          const start = (parent.hasAttribute('start') ? parent.start : 1) + index;
+          list.setAttribute('start', String(start));
+          if (parent.classList.contains('ml-legal')) list.style.counterReset = `ws-ml ${start - 1}`;
+        }
+        if (i === 0) list.style.marginTop = '0';
+        holder.append(list);
+      }
+      list.append(part);
+    } else {
+      list = null;
+      listSource = null;
+      holder.append(part);
+    }
+  });
+  return holder.innerHTML;
 }

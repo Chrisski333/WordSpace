@@ -38,7 +38,10 @@ Punkte stehen in `README.md` (Deutsch).
 - `editor.js` – Editor auf `contentEditable`, Auswahl als Zeichen-Offsets, eigenes Rückgängig (`history.js`).
 - `pages.js` – Seitenansicht: Blätter hinter dem Text, Seitenumbruch durch Abstände bzw. `.ws-push`-Elemente
   zwischen Zeilen; `cleanForSave` entfernt diese Hilfen vor dem Speichern.
-- `print.js` – eigenständiges HTML für PDF-Export und Drucken (`@page`, Kopf-/Fußzeilen als Seitenrand-Boxen).
+- `notes.js` – Fuß- und Endnoten: Der Text einer Note steht im Attribut `data-note` ihrer Marke
+  (`<sup class="ws-note">`), so wirken Rückgängig und Kopieren ohne Extra-Verwaltung. `pages.js` reserviert Platz
+  für die Fußnoten jeder Seite und stellt die Noten zum Bearbeiten dar (`Editor.areas`).
+- `print.js` – Druck und PDF: jede Seite genau wie in der Seitenansicht (Absätze an den Hilfs-Abständen geteilt).
 - `formats/` – `txtp.js` (WordSpace `.wsd` und TextPAD `.txtp`, gleiches XML; unbekannte Abschnitte bleiben
   roh erhalten), `html.js`, `text.js`. Maße: Längen in px (96 dpi), Schriftgrößen in pt, Seiten in mm.
 - `styles.js` (Formatvorlagen), `tables.js`, `images.js`, `find.js`, `dialogs.js`, `ribbon.js`, `ui.js`.

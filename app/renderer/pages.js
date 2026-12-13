@@ -14,6 +14,11 @@
 
 import { el } from './ui.js';
 import { formatNumber } from './numbering.js';
+import { defaultNoteFormats, kindOf, noteLabels, noteMarks } from './notes.js';
+import { sanitizeNoteHtml } from './sanitize.js';
+
+const NOTE_SEPARATOR = 14;  // space above the footnotes of a page (with the short rule)
+const ENDNOTE_GAP = 24;     // space between the text and the endnotes
 
 export const MM = 96 / 25.4;  // CSS pixels per millimetre
 export const PAGE_GAP = 24;   // pixels between two sheets
@@ -47,6 +52,7 @@ export class PageView extends EventTarget {
     this.editor = editor;
     this.page = defaultPage();
     this.hf = defaultHeaderFooter();
+    this.noteFormats = defaultNoteFormats();
     this.zoom = 1;
     this.mode = 'print';  // print | web | read | outline
     this.pageCount = 1;
@@ -54,7 +60,12 @@ export class PageView extends EventTarget {
     this.zoomer = el('div', { id: 'zoomer' });
     this.canvas = el('div', { id: 'canvas' });
     this.sheets = el('div', { id: 'sheets' });
-    this.canvas.append(this.sheets, editor.root);
+    // the footnotes and endnotes, edited where they stand
+    this.noteLayer = el('div', { id: 'notes-layer', class: 'ws-doc' });
+    this.noteItems = new Map();  // mark -> item element
+    this.notePlacement = { items: [], areas: [] };
+    this.canvas.append(this.sheets, editor.root, this.noteLayer);
+    this.setupNotes();
     this.zoomer.append(this.canvas);
     scroller.append(this.zoomer);
     this.scheduled = 0;
@@ -130,6 +141,8 @@ export class PageView extends EventTarget {
       this.canvas.style.width = '';
       this.pageCount = 1;
       this.sheets.replaceChildren();
+      this.renderNoteItems(noteMarks(root), g);
+      this.clearNotePositions();
     }
     this.updateSize();
     this.dispatchEvent(new Event('layout'));
@@ -210,59 +223,159 @@ export class PageView extends EventTarget {
     const C = g.contentH;
     const units = this.units();
 
-    // Phase 1: measure everything in the clean layout.
+    // Phase 1: measure everything in the clean layout, and the notes.
+    const unitIndex = new Map(units.map((u, i) => [u, i]));
     const measured = units.map((u) => {
       const r = u.getBoundingClientRect();
-      return { el: u, top: (r.top - base.top) / z, bottom: (r.bottom - base.top) / z };
+      return { el: u, top: (r.top - base.top) / z, bottom: (r.bottom - base.top) / z, marks: [] };
     });
+    const marks = noteMarks(root);
+    for (const mark of marks) {
+      let n = mark;
+      while (n && n !== root && !unitIndex.has(n)) n = n.parentElement;
+      if (!n || n === root) continue;
+      const r = mark.getBoundingClientRect();
+      measured[unitIndex.get(n)].marks.push({ mark, top: (r.top - base.top) / z });
+    }
+    const heights = this.renderNoteItems(marks, g);
 
-    // Phase 2: decide where pages begin. S is the shift of everything after the last push.
+    // Phase 2: decide where pages begin, with room for the footnotes of every page. The room
+    // depends on the pages of the marks, so this is repeated until it does not change.
+    let reserve = [];
+    let plan = null;
+    for (let pass = 0; pass < 6; pass++) {
+      plan = this.plan(measured, g, reserve);
+      const next = [];
+      for (const [mark, page] of plan.notePages) {
+        if (kindOf(mark) !== 'foot') continue;
+        next[page] = (next[page] || NOTE_SEPARATOR) + heights.get(mark);
+      }
+      for (let i = 0; i < next.length; i++) if (next[i]) next[i] = Math.min(next[i], C * 0.75);
+      const same = next.length === reserve.length && next.every((v, i) => (v || 0) === (reserve[i] || 0));
+      reserve = next;
+      if (same) break;
+      if (pass === 5) plan = this.plan(measured, g, reserve);
+    }
+
+    // Phase 3: write. Spacers first (they do not change the measured points of other units).
+    // in reverse order: a split text node keeps the offsets of the earlier points valid
+    for (const sp of [...plan.spacers].reverse()) {
+      const spacer = document.createElement('span');
+      spacer.className = 'ws-push';
+      spacer.contentEditable = 'false';
+      spacer.style.height = sp.height + 'px';
+      insertAt(sp.point, spacer);
+    }
+    for (const p of plan.pushes) {
+      const el2 = p.el;
+      el2.setAttribute('data-pm', el2.style.marginTop || '');
+      // The gap to the previous unit already contains the collapsed margins.
+      el2.style.marginTop = Math.max(0, p.gap) + p.add + 'px';
+    }
+
+    // The footnotes at the bottom of their pages, the endnotes after the text.
+    const pageEnd = (page) => page * step + C - (reserve[page] || 0);
+    const items = [];
+    const areas = [];
+    const used = [];
+    for (const mark of marks) {
+      if (kindOf(mark) !== 'foot' || !plan.notePages.has(mark)) continue;
+      const page = plan.notePages.get(mark);
+      if (!areas[page]) areas[page] = { page, top: pageEnd(page) + NOTE_SEPARATOR, height: reserve[page] };
+      used[page] = used[page] || 0;
+      items.push({ mark, page, top: areas[page].top + used[page] });
+      used[page] += heights.get(mark);
+    }
+    let end = plan.last;
+    const endnotes = marks.filter((m) => kindOf(m) === 'end');
+    let endArea = null;
+    if (endnotes.length) {
+      let y = plan.last + ENDNOTE_GAP;
+      let page = Math.floor(y / step);
+      if (y > pageEnd(page) - 20) {
+        page++;
+        y = page * step;
+      }
+      endArea = { page, top: y };
+      y += NOTE_SEPARATOR;
+      for (const mark of endnotes) {
+        const h = heights.get(mark);
+        page = Math.floor(y / step);
+        if (y + h > pageEnd(page) + 0.5 && y > page * step + 0.5) {
+          page++;
+          y = page * step;
+        }
+        items.push({ mark, page, top: y });
+        y += h;
+      }
+      end = Math.max(end, y);
+    }
+    this.notePlacement = { items, areas: areas.filter(Boolean), endArea };
+
+    this.pageCount = Math.max(1, Math.floor(Math.max(0, end - 1) / step) + 1);
+    this.headingPages = plan.headings;
+    this.measured = measured;
+    this.renderSheets(g);
+    this.placeNoteItems(g);
+  }
+
+  // Where pages begin, for the given room of the footnotes per page (pure computation on the
+  // measured clean layout). Returns the pushes, the spacers and the page of every note mark.
+  plan(measured, g, reserve) {
+    const step = g.H + PAGE_GAP;
+    const C = g.contentH;
+    const base = this.editor.root.getBoundingClientRect();
+    const z = this.zoom;
+    const pageEnd = (page) => page * step + C - (reserve[page] || 0);
     const pushes = [];   // {el, add} enlarges the top margin
-    const spacers = [];  // {el, point, height}
-    let S = 0;
-    let forceNext = false;
+    const spacers = [];  // {point, height}
+    const notePages = new Map();
     const headings = [];
+    let S = 0;           // the shift of everything after the last push
+    let forceNext = false;
     for (let i = 0; i < measured.length; i++) {
       const m = measured[i];
       const u = m.el;
       const top = m.top + S;
       const bottom = m.bottom + S;
       const page = Math.floor(top / step);
-      const pageEnd = page * step + C;
       const breakBefore = i > 0 && (forceNext || u.style.breakBefore === 'page' || u.style.pageBreakBefore === 'always');
       forceNext = false;
       let d = 0;       // added to the top margin of the unit
       let extra = 0;   // added inside the unit (spacers)
+      const local = []; // spacers of this unit: {cleanTop, height}
       if (breakBefore) {
         // A new page after the page of the previous unit.
         const previousPage = Math.floor((measured[i - 1].finalBottom - 1) / step);
         d = Math.max(0, (previousPage + 1) * step - top);
-      } else if (top > pageEnd - 0.5) {
+      } else if (top > pageEnd(page) - 0.5) {
         d = (page + 1) * step - top;  // the unit would start in the bottom margin or the gap
-      } else if (bottom > pageEnd + 0.5) {
+      } else if (bottom > pageEnd(page) + 0.5) {
         if (!splittable(u)) {
           if (top > page * step + 0.5) d = (page + 1) * step - top;
         } else {
           // Split between lines; the lines that do not fit go to the next page.
-          const lines = lineBoxes(u, base, z);
+          if (!m.lines) m.lines = lineBoxes(u, base, z);
+          const lines = m.lines;
           let current = page;
           for (let k = 0; k < lines.length; k++) {
             const lt = lines[k].top + S + d + extra;
             const lb = lines[k].bottom + S + d + extra;
-            const end = current * step + C;
+            const limit = pageEnd(current);
             const atPageTop = lt <= current * step + 0.5;
-            if (lt > end - 0.5 || (lb > end + 0.5 && !atPageTop)) {
+            if (lt > limit - 0.5 || (lb > limit + 0.5 && !atPageTop)) {
               const h = (current + 1) * step - lt;
               if (k === 0) {
                 d += h;
               } else {
-                const point = lineStart(u, lines[k], base, z);
-                if (!point) break;
-                spacers.push({ point, height: h });
+                if (!lines[k].point) lines[k].point = lineStart(u, lines[k], base, z) || 'none';
+                if (lines[k].point === 'none') break;
+                spacers.push({ point: lines[k].point, height: h });
+                local.push({ cleanTop: lines[k].top, height: h });
                 extra += h;
               }
               current++;
-            } else if (lb > end + 0.5) {
+            } else if (lb > limit + 0.5) {
               // a line taller than the page: it stays, the next line begins a new page
               current = Math.floor(lb / step);
             }
@@ -272,33 +385,184 @@ export class PageView extends EventTarget {
       if (d) pushes.push({ el: u, add: d, gap: m.top - (i === 0 ? 0 : measured[i - 1].bottom) });
       S += d;
       m.finalTop = m.top + S;
+      for (const { mark, top: markTop } of m.marks) {
+        let y = markTop + S;
+        for (const sp of local) if (sp.cleanTop <= markTop + 1) y += sp.height;
+        notePages.set(mark, Math.max(0, Math.floor((y + 3) / step)));
+      }
       S += extra;
       m.finalBottom = m.bottom + S;
       if (u.nodeName === 'HR' && u.classList.contains('ws-page-break')) forceNext = true;
       if (u.style.breakAfter === 'page' || u.style.pageBreakAfter === 'always') forceNext = true;
       if (/^H[1-6]$/.test(u.nodeName)) headings.push({ el: u, page: Math.floor(m.finalTop / step) });
     }
-
-    // Phase 3: write. Spacers first (they do not change the measured points of other units).
-    for (const s of spacers) {
-      const spacer = document.createElement('span');
-      spacer.className = 'ws-push';
-      spacer.contentEditable = 'false';
-      spacer.style.height = s.height + 'px';
-      insertAt(s.point, spacer);
-    }
-    for (const p of pushes) {
-      const el2 = p.el;
-      el2.setAttribute('data-pm', el2.style.marginTop || '');
-      // The gap to the previous unit already contains the collapsed margins.
-      el2.style.marginTop = Math.max(0, p.gap) + p.add + 'px';
-    }
-
     const last = measured.length ? measured[measured.length - 1].finalBottom : 0;
-    this.pageCount = Math.max(1, Math.floor(Math.max(0, last - 1) / step) + 1);
-    this.headingPages = headings;
-    this.measured = measured;
-    this.renderSheets(g);
+    return { pushes, spacers, notePages, headings, last };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Footnotes and endnotes
+  // ---------------------------------------------------------------------------
+
+  setupNotes() {
+    const layer = this.noteLayer;
+    const itemOf = (node) => node?.closest?.('.ws-note-item');
+    layer.addEventListener('beforeinput', (e) => {
+      if (itemOf(e.target)) this.editor.history.typing(e.inputType || 'insertText');
+    });
+    layer.addEventListener('input', (e) => {
+      const item = itemOf(e.target);
+      if (item) this.syncNote(item);
+    });
+    this.editor.addEventListener('areachange', (e) => {
+      const item = itemOf(e.detail);
+      if (item) this.syncNote(item);
+    });
+    layer.addEventListener('paste', (e) => {
+      if (!itemOf(e.target)) return;
+      e.preventDefault();
+      const html = e.clipboardData.getData('text/html');
+      if (html) document.execCommand('insertHTML', false, sanitizeNoteHtml(html));
+      else document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+    });
+    layer.addEventListener('keydown', (e) => {
+      const item = itemOf(e.target);
+      if (item && e.key === 'Escape') {
+        e.preventDefault();
+        this.returnToMark(item.noteMark);
+      }
+    });
+    // a click on the label goes back to the mark in the text
+    layer.addEventListener('mousedown', (e) => {
+      const label = e.target.closest('.ws-note-label');
+      if (label) {
+        e.preventDefault();
+        this.returnToMark(itemOf(label).noteMark);
+      }
+    });
+    // a click on a mark in the text opens its note
+    this.editor.root.addEventListener('click', (e) => {
+      const mark = e.target.closest?.('sup.ws-note');
+      if (mark && this.editor.root.contains(mark)) this.focusNote(mark);
+    });
+  }
+
+  // Copies the text of an edited note into its mark.
+  syncNote(item) {
+    const mark = item.noteMark;
+    if (!mark?.isConnected) return;
+    const text = item.querySelector('.ws-note-text');
+    const html = text.textContent.trim() || text.querySelector('img') ? text.innerHTML : '';
+    if (mark.dataset.note === html) return;
+    mark.dataset.note = html;
+    this.editor.changed('note');
+  }
+
+  // The note items for all marks: existing ones are kept (with the cursor in them).
+  renderNoteItems(marks, g) {
+    const labels = noteLabels(this.editor.root, this.noteFormats);
+    const next = new Map();
+    const active = document.activeElement;
+    for (const area of [...this.editor.areas]) {
+      if (area.classList.contains('ws-note-text')) this.editor.areas.delete(area);
+    }
+    for (const mark of marks) {
+      let item = this.noteItems.get(mark);
+      if (!item) {
+        item = el('div', { class: 'ws-note-item' },
+          el('span', { class: 'ws-note-label', title: '' }),
+          el('div', { class: 'ws-note-text', contenteditable: this.mode === 'read' ? 'false' : 'true', spellcheck: 'true' }));
+        item.noteMark = mark;
+      }
+      item.dataset.kind = kindOf(mark);
+      item.firstChild.textContent = labels.get(mark);
+      const text = item.lastChild;
+      text.contentEditable = this.mode === 'read' ? 'false' : 'true';
+      const html = mark.dataset.note || '<p><br></p>';
+      if (!text.contains(active) && text.innerHTML !== html) text.innerHTML = html;
+      if (this.printLayout) item.style.width = g.contentW + 'px';
+      else item.style.width = '';
+      this.editor.areas.add(text);
+      next.set(mark, item);
+    }
+    for (const [mark, item] of this.noteItems) if (!next.has(mark)) item.remove();
+    this.noteItems = next;
+    // in document order
+    const ordered = [...next.values()];
+    const existing = [...this.noteLayer.querySelectorAll(':scope > .ws-note-item')];
+    if (ordered.length !== existing.length || ordered.some((item, i) => existing[i] !== item)) {
+      const focused = ordered.find((item) => item.contains(active));
+      for (const item of ordered) if (item !== focused) this.noteLayer.append(item);
+      if (focused) {
+        // keep the focused item in place (moving it would lose the cursor), the others around it
+        const index = ordered.indexOf(focused);
+        for (let i = index + 1; i < ordered.length; i++) this.noteLayer.append(ordered[i]);
+      }
+    }
+    for (const rule of this.noteLayer.querySelectorAll(':scope > .ws-note-rule')) rule.remove();
+    const heights = new Map();
+    if (this.printLayout) {
+      for (const [mark, item] of next) {
+        item.style.position = 'absolute';
+        item.style.left = g.ml + 'px';
+        heights.set(mark, item.offsetHeight);
+      }
+    }
+    return heights;
+  }
+
+  placeNoteItems(g) {
+    for (const { mark, top } of this.notePlacement.items) {
+      const item = this.noteItems.get(mark);
+      if (item) item.style.top = g.mt + top + 'px';
+    }
+    const rule = (top, kind) => {
+      const line = el('div', { class: 'ws-note-rule' });
+      line.dataset.kind = kind;
+      Object.assign(line.style, { left: g.ml + 'px', top: g.mt + top - NOTE_SEPARATOR / 2 + 'px' });
+      this.noteLayer.append(line);
+    };
+    for (const area of this.notePlacement.areas) rule(area.top, 'foot');
+    if (this.notePlacement.endArea) rule(this.notePlacement.endArea.top + NOTE_SEPARATOR, 'end');
+  }
+
+  // Web and reading view: the notes follow the text.
+  clearNotePositions() {
+    this.notePlacement = { items: [], areas: [], endArea: null };
+    for (const item of this.noteItems.values()) {
+      item.style.position = '';
+      item.style.top = '';
+      item.style.left = '';
+      item.style.width = '';
+    }
+    for (const rule of this.noteLayer.querySelectorAll('.ws-note-rule')) rule.remove();
+  }
+
+  focusNote(mark) {
+    if (!this.noteItems.has(mark)) this.layoutNow();
+    const item = this.noteItems.get(mark);
+    if (!item) return;
+    const text = item.querySelector('.ws-note-text');
+    text.focus({ preventScroll: true });
+    const sel = window.getSelection();
+    const r = document.createRange();
+    r.selectNodeContents(text);
+    r.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(r);
+    item.scrollIntoView({ block: 'nearest' });
+  }
+
+  returnToMark(mark) {
+    if (!mark?.isConnected) return;
+    this.editor.root.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.setStartAfter(mark);
+    r.collapse(true);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    mark.scrollIntoView({ block: 'nearest' });
   }
 
   // The page of a node (0-based), from its position.

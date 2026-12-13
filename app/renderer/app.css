@@ -11,17 +11,17 @@
   --border: #d6d6d6;
   --text: #242424;
   --text-2: #616161;
-  --accent: #185abd;
+  --accent: #00853a;
   --accent-text: #ffffff;
   --hover: #e8e8e8;
-  --pressed: #d2e2f8;
+  --pressed: #d4efdf;
   --workspace: #e6e6e6;
   --sheet-shadow: 0 1px 3px rgba(0, 0, 0, .25);
   --icon-fg: #424242;
-  --icon-ac: #185abd;
+  --icon-ac: #009933;
   --icon-rd: #d13438;
   --icon-bg: #ffffff;
-  --focus: #185abd;
+  --focus: #00853a;
   color-scheme: light;
 }
 
@@ -33,17 +33,17 @@
     --border: #3d3d3d;
     --text: #e6e6e6;
     --text-2: #a8a8a8;
-    --accent: #6ca8f5;
-    --accent-text: #0b1a2e;
+    --accent: #00cc66;
+    --accent-text: #0a2615;
     --hover: #383838;
-    --pressed: #26405f;
+    --pressed: #1d4a31;
     --workspace: #141414;
     --sheet-shadow: 0 1px 4px rgba(0, 0, 0, .7);
     --icon-fg: #d6d6d6;
-    --icon-ac: #6ca8f5;
+    --icon-ac: #00cc66;
     --icon-rd: #f1707b;
     --icon-bg: #2b2b2b;
-    --focus: #6ca8f5;
+    --focus: #00cc66;
     color-scheme: dark;
   }
 }
@@ -145,8 +145,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sheet-header p, .sheet-footer p { margin: 0; }
 .sheet-header:empty::before, .sheet-footer:empty::before { content: ""; display: block; height: 18px; }
 .sheet-header:hover, .sheet-footer:hover { outline: 1px dashed #b0b0b0; }
-.sheet-header.editing, .sheet-footer.editing { outline: 1px solid #185abd; background: #f6f9ff; }
+.sheet-header.editing, .sheet-footer.editing { outline: 1px solid #00853a; background: #f5fbf7; }
 body.hf-editing #editor { opacity: .5; }
+
+#notes-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+#notes-layer .ws-note-item { user-select: text; }
+#notes-layer .ws-note-text { outline: none; cursor: text; border-radius: 2px; }
+#notes-layer .ws-note-text:focus { background: #f5fbf7; box-shadow: 0 0 0 2px #f5fbf7; }
+#notes-layer .ws-note-label { cursor: pointer; }
+body:not([data-view="print"]):not([data-view="outline"]) #notes-layer {
+  position: relative; width: auto; height: auto; background: #fff; padding: 0 48px 32px;
+}
+body:not([data-view="print"]):not([data-view="outline"]) #notes-layer:empty { display: none; }
+body[data-view="read"] #notes-layer { max-width: 860px; margin: 0 auto; padding: 0 64px 48px; }
 
 #editor {
   position: absolute; outline: none; user-select: text; cursor: text; caret-color: #000; display: flow-root;
@@ -168,7 +179,7 @@ html[lang="nl"] #editor hr.ws-page-break::after { content: "Pagina-einde"; }
 html[lang="pt"] #editor hr.ws-page-break::after { content: "Quebra de página"; }
 html[lang="es"] #editor hr.ws-page-break::after { content: "Salto de página"; }
 #editor img { cursor: default; }
-#editor img:hover { outline: 1px dashed #185abd; }
+#editor img:hover { outline: 1px dashed #00853a; }
 #editor [data-comment] { background: rgba(255, 220, 0, .35); }
 #editor .ws-push { user-select: none; }
 #editor table td, #editor table th { cursor: text; }

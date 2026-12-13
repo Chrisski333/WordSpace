@@ -39,6 +39,22 @@ const DATA_KEEP = new Set(['data-style', 'data-wrap', 'data-kind', 'data-id', 'd
   'data-media', 'data-level', 'data-toc', 'data-bibliography', 'data-columns', 'data-offset-x', 'data-offset-y',
   'data-marker', 'data-bullet']);
 
+let noteDepth = 0;  // > 0 while the text of a note is sanitized
+
+// The text of a note as clean HTML (at most 4 MB, no notes inside).
+export function sanitizeNoteHtml(html) {
+  if (typeof html !== 'string' || !html || html.length > 4 * 1024 * 1024) return '';
+  noteDepth++;
+  try {
+    const holder = document.createElement('div');
+    holder.append(sanitizeFragment(html));
+    for (const mark of holder.querySelectorAll('sup.ws-note')) mark.remove();
+    return holder.innerHTML;
+  } finally {
+    noteDepth--;
+  }
+}
+
 // Parses HTML (or takes a node) and returns a clean DocumentFragment.
 export function sanitizeFragment(input) {
   let source;
@@ -71,6 +87,8 @@ function copyNode(node, parent, depth) {
     return;
   }
   if (tag === 'AUDIO' || tag === 'VIDEO') return;  // media come only from WordSpace's own format
+  const classes = node.getAttribute('class') || '';
+  if (/\bws-notes-list\b/.test(classes)) return;  // the list of notes of an exported HTML file
   if (AS_PARAGRAPH.has(tag)) tag = hasBlockContent(node) ? null : 'P';
   else if (INLINE_RENAME[tag]) tag = INLINE_RENAME[tag];
   if (tag === null) {
@@ -79,11 +97,14 @@ function copyNode(node, parent, depth) {
   }
   if (tag === 'IMG' && !safeImage(node.getAttribute('src'))) return;
   const element = document.createElement(tag);
-  copyAttributes(node, element, tag);
+  copyAttributes(node, element, tag, noteDepth);
   if (node.nodeName === 'FONT') fontAttributes(node, element);
   if (node.nodeName === 'MARK' && !element.style.backgroundColor) element.style.backgroundColor = '#ffff00';
   if (node.nodeName === 'CENTER') element.style.textAlign = 'center';
-  for (const child of [...node.childNodes]) copyNode(child, element, depth + 1);
+  // a note mark has no content of its own (the label is drawn by CSS)
+  if (!(tag === 'SUP' && /\bws-note\b/.test(classes))) {
+    for (const child of [...node.childNodes]) copyNode(child, element, depth + 1);
+  }
   parent.append(element);
 }
 
@@ -112,7 +133,7 @@ function safeHref(href) {
   }
 }
 
-function copyAttributes(from, to, tag) {
+function copyAttributes(from, to, tag, depth = 0) {
   for (const attr of from.attributes) {
     const name = attr.name.toLowerCase();
     const value = attr.value;
@@ -137,6 +158,9 @@ function copyAttributes(from, to, tag) {
     } else if (name === 'class') {
       const classes = value.split(/\s+/).filter((c) => CLASS_KEEP.test(c));
       if (classes.length) to.className = classes.join(' ');
+    } else if (name === 'data-note' && tag === 'SUP' && depth === 0) {
+      // the text of a footnote or endnote: sanitized like the document, without nested notes
+      to.setAttribute('data-note', sanitizeNoteHtml(value));
     } else if (DATA_KEEP.has(name)) {
       to.setAttribute(name, value.slice(0, 2000));
     } else if (name === 'lang' && /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(value)) {

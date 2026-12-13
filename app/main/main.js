@@ -298,7 +298,7 @@ function pdfOptions(options) {
     preferCSSPageSize: true,
     generateTaggedPDF: true,
     generateDocumentOutline: true,
-    displayHeaderFooter: false,  // headers and footers are page margin boxes of the document
+    displayHeaderFooter: false,  // the pages carry their own headers and footers (print.js)
     pageRanges: typeof o.pageRanges === 'string' ? o.pageRanges : '',
   };
 }

@@ -25,8 +25,12 @@ export const CONTENT_CSS = `
 .ws-doc blockquote { margin-left: 24pt; }
 .ws-doc sup.ws-note[data-kind="foot"] { counter-increment: ws-foot; }
 .ws-doc sup.ws-note[data-kind="end"] { counter-increment: ws-end; }
-.ws-doc sup.ws-note[data-kind="foot"]::after { content: counter(ws-foot); }
-.ws-doc sup.ws-note[data-kind="end"]::after { content: counter(ws-end, lower-roman); }
+.ws-doc sup.ws-note { cursor: pointer; line-height: 0; font-size: .75em; vertical-align: super; }
+.ws-doc .ws-note-item { display: flex; align-items: baseline; gap: 3px; font-size: 9pt; line-height: 1.25; padding-bottom: 2px; color: #000; }
+.ws-doc .ws-note-label { flex: none; min-width: 1.3em; font-size: .8em; position: relative; top: -.35em; }
+.ws-doc .ws-note-text { flex: 1; min-width: 0; }
+.ws-doc .ws-note-text p, .ws-doc .ws-note-text h1, .ws-doc .ws-note-text h2, .ws-doc .ws-note-text h3 { margin: 0; font-size: inherit; }
+.ws-doc .ws-note-rule { position: absolute; width: 48mm; height: 0; border-top: .75pt solid #000; }
 .ws-doc .ws-push { display: block; }
 .ws-doc p[data-toc] { display: flex; align-items: baseline; margin-bottom: 2pt; }
 .ws-doc p[data-toc]::after { content: ""; order: 1; flex: 1; border-bottom: 1px dotted #888; margin: 0 4px; min-width: 12px; }

@@ -28,6 +28,9 @@ export class Editor extends EventTarget {
     this.history = new History(this);
     this.readOnly = false;
     this.autoList = true;
+    // Further editable areas outside the text (notes, headers and footers): the formatting
+    // commands work there too. A change in an area is reported as an 'areachange' event.
+    this.areas = new Set();
     root.contentEditable = 'true';
     root.spellcheck = true;
     document.execCommand('defaultParagraphSeparator', false, 'p');
@@ -44,6 +47,8 @@ export class Editor extends EventTarget {
     document.addEventListener('selectionchange', () => {
       if (this.hasFocusInside()) {
         this.lastRange = this.range()?.cloneRange() || this.lastRange;
+        this.dispatchEvent(new Event('selection'));
+      } else if (this.currentArea()) {
         this.dispatchEvent(new Event('selection'));
       }
     });
@@ -83,16 +88,31 @@ export class Editor extends EventTarget {
     return sel.rangeCount > 0 && this.root.contains(sel.anchorNode);
   }
 
+  // The editable element that contains a node: the text or one of the areas.
+  areaOf(node) {
+    if (!node) return null;
+    if (this.root.contains(node)) return this.root;
+    for (const area of this.areas) if (area.isConnected && area.contains(node)) return area;
+    return null;
+  }
+
+  // The area with the selection (null if the selection is elsewhere).
+  currentArea() {
+    const sel = window.getSelection();
+    return sel.rangeCount ? this.areaOf(sel.anchorNode) : null;
+  }
+
   range() {
     const sel = window.getSelection();
     if (!sel.rangeCount) return null;
     const r = sel.getRangeAt(0);
-    return this.root.contains(r.commonAncestorContainer) ? r : null;
+    const area = this.areaOf(r.commonAncestorContainer);
+    return area ? r : null;
   }
 
   // Puts the focus back into the text, at the last known position.
   focus() {
-    if (this.hasFocusInside()) return;
+    if (this.currentArea()) return;
     this.root.focus({ preventScroll: true });
     if (this.lastRange && this.root.contains(this.lastRange.startContainer)) {
       const sel = window.getSelection();
@@ -208,7 +228,9 @@ export class Editor extends EventTarget {
     if (this.readOnly) return undefined;
     this.focus();
     this.history.record();
+    const area = this.currentArea();
     const result = fn();
+    if (area && area !== this.root) this.dispatchEvent(new CustomEvent('areachange', { detail: area }));
     this.changed('command');
     this.history.record(true);
     return result;
@@ -251,7 +273,7 @@ export class Editor extends EventTarget {
       // The browser wraps the selection in <font face="marker">; those become styled spans.
       document.execCommand('styleWithCSS', false, false);
       document.execCommand('fontName', false, INLINE_MARKER);
-      const fonts = [...this.root.querySelectorAll(`font[face="${INLINE_MARKER}"], span[style*="${INLINE_MARKER}"]`)];
+      const fonts = [...(this.currentArea() || this.root).querySelectorAll(`font[face="${INLINE_MARKER}"], span[style*="${INLINE_MARKER}"]`)];
       let first = null;
       let last = null;
       for (const font of fonts) {
@@ -319,14 +341,14 @@ export class Editor extends EventTarget {
     else if (node.childNodes[r.startOffset]?.nodeType === Node.ELEMENT_NODE && r.collapsed) {
       // inside an element, before a child: use the element itself
     }
-    if (!node || !this.root.contains(node)) return null;
+    if (!node || !this.areaOf(node)) return null;
     return { element: node, style: getComputedStyle(node), block: this.blockOf(node) };
   }
 
   // The paragraph (or list item, heading, cell paragraph) that contains a node.
   blockOf(node) {
     let n = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
-    while (n && n !== this.root) {
+    while (n && n !== this.root && !this.areas.has(n)) {
       if (BLOCK_TAGS.has(n.nodeName)) return n;
       if (n.nodeName === 'TD' || n.nodeName === 'TH') return n;
       n = n.parentElement;
@@ -343,7 +365,7 @@ export class Editor extends EventTarget {
     if (!start) return [];
     if (start === end) return [start];
     const blocks = [];
-    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_ELEMENT, {
+    const walker = document.createTreeWalker(this.areaOf(start) || this.root, NodeFilter.SHOW_ELEMENT, {
       acceptNode: (n) => (BLOCK_TAGS.has(n.nodeName) && !hasBlockChild(n) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
     });
     walker.currentNode = start;

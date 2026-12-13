@@ -12,14 +12,16 @@
 //     <headerfooter differentFirstPage differentOddEven numberFormat firstNumber>
 //       <header kind="primary|first|even"><p>...</p></header> <footer kind>...</footer>
 //     </headerfooter>
-//     <notes>, <comments>, <library>, <media>   (kept unchanged when the file is saved again)
+//     <notes footnoteFormat endnoteFormat><footnote id><p>...</p></footnote><endnote id>...</endnote></notes>
+//     <comments>, <library>, <media>   (kept unchanged when the file is saved again)
 //   </wordspace>
 //
 // Lengths of paragraphs are CSS pixels (96 per inch), font sizes points, page sizes millimetres.
 
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
 import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
-import { sanitizeFragment } from '../sanitize.js';
+import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
+import { NOTE_FORMATS, defaultNoteFormats, kindOf } from '../notes.js';
 import { t } from '../i18n.js';
 
 export const FORMAT_VERSION = 1;
@@ -67,21 +69,51 @@ export function parseTxtp(text) {
   if (version < 1 || version > FORMAT_VERSION) {
     throw new FormatError(t('This document uses a format version that this program does not understand.'));
   }
-  const result = { html: '', page: defaultPage(), hf: defaultHeaderFooter(), styles: new StyleSet(), extras: [] };
+  const result = {
+    html: '', page: defaultPage(), hf: defaultHeaderFooter(), styles: new StyleSet(), extras: [],
+    noteFormats: defaultNoteFormats(),
+  };
+  let notes = null;
   for (const child of root.children) {
     switch (child.nodeName) {
       case 'page': result.page = parsePage(child); break;
       case 'styles': parseStyles(child, result.styles); break;
       case 'body': result.html = containerHtml(child, 0); break;
       case 'headerfooter': result.hf = parseHeaderFooter(child); break;
-      case 'notes': case 'comments': case 'library': case 'media':
+      case 'notes': notes = parseNotes(child, result.noteFormats); break;
+      case 'comments': case 'library': case 'media':
         // Not edited by this version: written back unchanged.
         result.extras.push(new XMLSerializer().serializeToString(child));
         break;
       default: break;
     }
   }
+  // The text of every note goes into its mark.
+  if (notes && result.html.includes('ws-note')) {
+    const holder = document.createElement('div');
+    holder.innerHTML = result.html;
+    for (const mark of holder.querySelectorAll('sup.ws-note')) {
+      const html = notes[kindOf(mark)].get(mark.dataset.id);
+      if (html) mark.dataset.note = html;
+      delete mark.dataset.id;
+    }
+    result.html = holder.innerHTML;
+  }
   return result;
+}
+
+function parseNotes(el, formats) {
+  const foot = el.getAttribute('footnoteFormat');
+  const end = el.getAttribute('endnoteFormat');
+  if (NOTE_FORMATS.includes(foot)) formats.foot = foot;
+  if (NOTE_FORMATS.includes(end)) formats.end = end;
+  const notes = { foot: new Map(), end: new Map() };
+  for (const n of el.children) {
+    if (n.nodeName !== 'footnote' && n.nodeName !== 'endnote') continue;
+    const id = String(Math.round(num(n, 'id', 0, 0, 1e6)));
+    notes[n.nodeName === 'endnote' ? 'end' : 'foot'].set(id, sanitizeNoteHtml(containerHtml(n, 1)));
+  }
+  return notes;
 }
 
 function parsePage(el) {
@@ -488,6 +520,13 @@ export async function writeTxtp(doc, rootName, appVersion) {
   for (const extra of doc.extras || []) if (/^<(library|media)\b/.test(extra)) w.raw(extra);
   const holder = document.createElement('div');
   holder.append(sanitizeFragment(doc.html));
+  // The notes are numbered in the order of the text; the marks refer to them by number.
+  const noteList = { foot: [], end: [] };
+  for (const mark of holder.querySelectorAll('sup.ws-note')) {
+    const kind = kindOf(mark);
+    noteList[kind].push(mark.dataset.note || '');
+    mark.dataset.id = String(noteList[kind].length);
+  }
   w.open('body');
   await writeContainer(w, holder, 0);
   w.close('body');
@@ -510,7 +549,22 @@ export async function writeTxtp(doc, rootName, appVersion) {
     }
     w.close('headerfooter');
   }
-  for (const extra of doc.extras || []) if (!/^<(library|media)\b/.test(extra)) w.raw(extra);
+  const formats = doc.noteFormats || defaultNoteFormats();
+  const defaults = defaultNoteFormats();
+  if (noteList.foot.length || noteList.end.length || formats.foot !== defaults.foot || formats.end !== defaults.end) {
+    w.open('notes', { footnoteFormat: formats.foot, endnoteFormat: formats.end });
+    for (const [kind, element] of [['foot', 'footnote'], ['end', 'endnote']]) {
+      for (const [i, html] of noteList[kind].entries()) {
+        const noteHolder = document.createElement('div');
+        noteHolder.append(sanitizeFragment(html || '<p></p>'));
+        w.open(element, { id: i + 1 });
+        await writeContainer(w, noteHolder, 1);
+        w.close(element);
+      }
+    }
+    w.close('notes');
+  }
+  for (const extra of doc.extras || []) if (!/^<(library|media|notes)\b/.test(extra)) w.raw(extra);
   w.close(rootName);
   return w.toString();
 }

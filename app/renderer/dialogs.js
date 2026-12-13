@@ -306,3 +306,13 @@ export async function settingsDialog(settings, spellLanguages) {
     spellLanguages: spellLanguage.value ? [spellLanguage.value] : [],
   };
 }
+
+export async function noteOptionsDialog(formats) {
+  const choices = [['arabic', '1, 2, 3, ...'], ['roman', 'I, II, III, ...'], ['lower', 'a, b, c, ...'],
+    ['upper', 'A, B, C, ...'], ['symbols', '*, †, ‡, ...']];
+  const foot = select(choices, formats.foot);
+  const end = select(choices, formats.end);
+  const content = el('div', { class: 'form-grid' }, field(t('Footnotes:'), foot), field(t('Endnotes:'), end));
+  if (!await dialog(t('Note numbering'), content, okCancel())) return null;
+  return { foot: foot.value, end: end.value };
+}

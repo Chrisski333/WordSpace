@@ -51,12 +51,13 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Tabellen: einfügen (Raster), Zeilen/Spalten einfügen und löschen, Zellen verbinden und teilen, Spaltenbreite, Zeilenhöhe, Zellfarbe, Rahmen, vertikale Ausrichtung, Kopfzeile wiederholen, Export als CSV | umgesetzt |
 | Bilder: einfügen, Größe, drehen, spiegeln, zuschneiden, Textumfluss; Formen (Rechteck, Ellipse, Dreieck, Raute, Stern, Pfeil) als Bild | umgesetzt |
 | Links, Inhaltsverzeichnis aus den Überschriften (erneut ausführen aktualisiert es) | umgesetzt |
+| Fuß- und Endnoten: einfügen (Strg+Alt+F / Strg+Alt+D), automatische Nummerierung (1, I, a, A oder Symbole), Bearbeiten direkt auf der Seite (Klick auf die Marke; Esc oder Klick auf die Nummer springt zurück); Fußnoten am Ende ihrer Seite, Endnoten nach dem Text – am Bildschirm, im Druck und im PDF gleich | umgesetzt (in `.wsd`/`.txtp`; HTML und Text hängen die Noten an den Text an) |
 | Suchen und Ersetzen (Groß-/Kleinschreibung beachten, alle ersetzen) | umgesetzt |
 | Seite einrichten: A4, A3, A5, Letter, Legal, individuell; Hoch-/Querformat; Ränder | umgesetzt |
 | Rechtschreibprüfung beim Tippen mit Vorschlägen im Kontextmenü (Wörterbücher von Chromium, Sprache in den Einstellungen) | umgesetzt |
 | Vorlesen (Sprachausgabe des Systems), Wörter zählen | umgesetzt |
-| Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Notizen, Kommentare, Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
-| PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken, beides mit Kopf- und Fußzeilen | umgesetzt |
+| Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Kommentare, Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
+| PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken: die Seiten erscheinen genau wie in der Seitenansicht, mit Kopf- und Fußzeilen und Noten | umgesetzt |
 | Rückgängig/Wiederholen, Nachfrage beim Schließen ungespeicherter Dokumente, Dateien per Doppelklick oder Kommandozeile öffnen | umgesetzt |
 
 ## Noch offen
@@ -64,7 +65,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
 - Dateiformate DOCX, ODT, RTF, EPUB und DOC (TextPAD-Dokumente lassen sich über `.txtp` übernehmen)
-- Fuß- und Endnoten bearbeiten, Kommentare, Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
+- Kommentare, Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
 - Codeansicht, Textspalten, OpenType-Funktionen der Typografie
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)
