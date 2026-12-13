@@ -260,7 +260,7 @@ export class Editor extends EventTarget {
         // Nothing to format: insert an empty run with the format so that typing uses it.
         const span = document.createElement('span');
         span.style.setProperty(property, value);
-        span.append(document.createTextNode('​'));
+        span.append(document.createTextNode('\u200b'));
         current?.insertNode(span);
         const sel = window.getSelection();
         const nr = document.createRange();
@@ -745,7 +745,7 @@ function hasBlockChild(n) {
 }
 
 function isEmptyBlock(block) {
-  return BLOCK_TAGS.has(block.nodeName) && !block.textContent.replace(/​/g, '') && !block.querySelector('img, table, hr');
+  return BLOCK_TAGS.has(block.nodeName) && !block.textContent.replace(/\u200b/g, '') && !block.querySelector('img, table, hr');
 }
 
 export function renameElement(element, tag) {

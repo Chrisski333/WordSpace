@@ -252,8 +252,8 @@ export function cleanForSave(root) {
   const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
   const empty = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (n.data.includes('​')) {
-      n.data = n.data.replace(/​/g, '');
+    if (n.data.includes('\u200b')) {
+      n.data = n.data.replace(/\u200b/g, '');
       if (!n.data) empty.push(n);
     }
   }

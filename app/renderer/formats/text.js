@@ -78,7 +78,7 @@ export function htmlToText(html, lineEnding = '\n', noteFormats = defaultNoteFor
 function inlineText(node) {
   let out = '';
   for (const child of node.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) out += child.data.replace(/​/g, '');
+    if (child.nodeType === Node.TEXT_NODE) out += child.data.replace(/\u200b/g, '');
     else if (child.nodeName === 'BR') out += child.nextSibling ? '\n' : '';
     else if (child.nodeName === 'UL' || child.nodeName === 'OL') continue;
     else if (child.nodeName === 'IMG') out += '';

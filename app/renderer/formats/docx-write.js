@@ -33,7 +33,7 @@ const PAGE_FORMATS = { arabic: 'decimal', roman: 'upperRoman', lowerRoman: 'lowe
 const BULLETS = ['•', 'o', '▪'];
 
 function esc(text) {
-  return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
+  return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
@@ -42,7 +42,7 @@ function twips(px) {
 }
 
 // A CSS length in points (pt, px, em relative to 11 pt).
-function points(value) {
+export function points(value) {
   if (!value) return null;
   const n = parseFloat(value);
   if (!Number.isFinite(n)) return null;
@@ -166,7 +166,7 @@ class DocxWriter {
     let out = '';
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
-        out += textRuns(child.data.replace(/​/g, ''), format);
+        out += textRuns(child.data.replace(/\u200b/g, ''), format);
         continue;
       }
       if (child.nodeType !== Node.ELEMENT_NODE) continue;
@@ -534,7 +534,7 @@ function getStyle(element, property) {
 }
 
 // The character format of an element on top of the inherited one.
-function mergeFormat(format, element) {
+export function mergeFormat(format, element) {
   const f = { ...format };
   const tag = element.nodeName;
   if (tag === 'B' || tag === 'STRONG') f.bold = true;
@@ -606,11 +606,11 @@ function textRuns(text, format) {
   if (!text) return '';
   const props = runProps(format);
   let inner = '';
-  for (const part of text.split(/(\t|­|‑)/)) {
+  for (const part of text.split(/(\t|\u00ad|\u2011)/)) {
     if (!part) continue;
     if (part === '\t') inner += '<w:tab/>';
-    else if (part === '­') inner += '<w:softHyphen/>';
-    else if (part === '‑') inner += '<w:noBreakHyphen/>';
+    else if (part === '\u00ad') inner += '<w:softHyphen/>';
+    else if (part === '\u2011') inner += '<w:noBreakHyphen/>';
     else inner += `<w:t xml:space="preserve">${esc(part.replace(/\n/g, ' '))}</w:t>`;
   }
   return `<w:r>${props}${inner}</w:r>`;
