@@ -44,7 +44,7 @@ Punkte stehen in `README.md` (Deutsch).
 - `print.js` – Druck und PDF: jede Seite genau wie in der Seitenansicht (Absätze an den Hilfs-Abständen geteilt).
 - `formats/` – `txtp.js` (WordSpace `.wsd` und TextPAD `.txtp`, gleiches XML; unbekannte Abschnitte bleiben
   roh erhalten), `html.js`, `text.js`, `zip.js` (ZIP lesen/schreiben mit `CompressionStream`, Grenzen gegen
-  ZIP-Bomben), `docx-read.js` und `docx-write.js` (Word), `odt-read.js` und `odt-write.js` (OpenDocument). Maße: Längen in px (96 dpi), Schriftgrößen in pt,
+  ZIP-Bomben), `docx-read.js` und `docx-write.js` (Word), `odt-read.js` und `odt-write.js` (OpenDocument), `rtf-read.js` und `rtf-write.js` (RTF). Maße: Längen in px (96 dpi), Schriftgrößen in pt,
   Seiten in mm; in DOCX Twips (1/1440 Zoll, px = Twips/15), halbe Punkte für Schriftgrößen, EMU für Bilder.
 - `styles.js` (Formatvorlagen), `tables.js`, `images.js`, `find.js`, `dialogs.js`, `ribbon.js`, `ui.js`.
 - `app.js` – Befehle, Menüband, Statusleiste, Backstage, Öffnen/Speichern.

@@ -16,6 +16,8 @@ import { parseDocx } from './formats/docx-read.js';
 import { writeDocx } from './formats/docx-write.js';
 import { parseOdt } from './formats/odt-read.js';
 import { writeOdt } from './formats/odt-write.js';
+import { parseRtf } from './formats/rtf-read.js';
+import { writeRtf } from './formats/rtf-write.js';
 import { parseHtml, writeHtml } from './formats/html.js';
 import { decodeText, hasFormatting, htmlToText, parseText } from './formats/text.js';
 import { printHtml } from './print.js';
@@ -1462,11 +1464,12 @@ function documentState() {
 
 const OPEN_FILTERS = () => [
   { name: plain(t('Supported documents (*.txtp *.txt %1)', '')).replace(/\s*\(.*\)$/, ''),
-    extensions: ['wsd', 'txtp', 'docx', 'odt', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
+    extensions: ['wsd', 'txtp', 'docx', 'odt', 'rtf', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
   { name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
   { name: 'TextPAD (.txtp)', extensions: ['txtp'] },
   { name: t('Word document (.docx)'), extensions: ['docx'] },
   { name: t('OpenDocument Text (.odt)'), extensions: ['odt'] },
+  { name: t('Rich Text Format (.rtf)'), extensions: ['rtf'] },
   { name: 'HTML', extensions: ['html', 'htm'] },
   { name: plain(t('Plain text')), extensions: ['txt'] },
   { name: plain(t('All files (*)')).replace(/\s*\(.*\)$/, ''), extensions: ['*'] },
@@ -1519,7 +1522,10 @@ async function loadFile(file) {
     } else if (ext === 'odt') {
       parsed = await parseOdt(bytes);
       format = 'odt';
-    } else if (['doc', 'rtf', 'epub', 'pdf'].includes(ext)) {
+    } else if (ext === 'rtf') {
+      parsed = parseRtf(bytes);
+      format = 'rtf';
+    } else if (['doc', 'epub', 'pdf'].includes(ext)) {
       throw new FormatError(t('This file format is not supported yet: %1', `.${ext}`));
     } else {
       const { text, ok } = decodeText(bytes);
@@ -1559,6 +1565,7 @@ const SAVE_FORMATS = () => [
   { format: 'txtp', name: 'TextPAD (.txtp)', extensions: ['txtp'] },
   { format: 'docx', name: t('Word document (.docx)'), extensions: ['docx'] },
   { format: 'odt', name: t('OpenDocument Text (.odt)'), extensions: ['odt'] },
+  { format: 'rtf', name: t('Rich Text Format (.rtf)'), extensions: ['rtf'] },
   { format: 'html', name: 'HTML (.html)', extensions: ['html', 'htm'] },
   { format: 'txt', name: plain(t('Plain text')) + ' (.txt)', extensions: ['txt'] },
 ];
@@ -1567,7 +1574,7 @@ const SAVE_FORMATS = () => [
 async function save(askForPath) {
   let path = doc.path;
   let format = doc.format;
-  if (askForPath || !path || !['wsd', 'txtp', 'docx', 'odt', 'html', 'txt'].includes(format)) {
+  if (askForPath || !path || !['wsd', 'txtp', 'docx', 'odt', 'rtf', 'html', 'txt'].includes(format)) {
     const formats = SAVE_FORMATS();
     const preferred = formats.find((f) => f.format === format) || formats[0];
     const ordered = [preferred, ...formats.filter((f) => f !== preferred)];
@@ -1575,7 +1582,7 @@ async function save(askForPath) {
     path = await ws.saveDialog(`${base}.${preferred.extensions[0]}`, ordered.map(({ name, extensions }) => ({ name, extensions })));
     if (!path) return false;
     const ext = extensionOf(path);
-    const known = { htm: 'html', html: 'html', txt: 'txt', txtp: 'txtp', wsd: 'wsd', docx: 'docx', odt: 'odt' };
+    const known = { htm: 'html', html: 'html', txt: 'txt', txtp: 'txtp', wsd: 'wsd', docx: 'docx', odt: 'odt', rtf: 'rtf' };
     if (known[ext]) {
       format = known[ext];
     } else if (TEXT_EXTENSIONS.includes(ext)) {
@@ -1589,11 +1596,12 @@ async function save(askForPath) {
   try {
     if (format === 'wsd' || format === 'txtp') {
       data = await writeTxtp(state, format === 'wsd' ? 'wordspace' : 'textpad', info.version);
-    } else if (format === 'docx' || format === 'odt') {
+    } else if (format === 'docx' || format === 'odt' || format === 'rtf') {
       if (state.extras.some((x) => x.startsWith('<comments')) &&
         !await confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', format.toUpperCase(), t('comments')))) return false;
       const title = doc.name.replace(/\.[^.]+$/, '');
-      data = format === 'docx' ? await writeDocx({ ...state, title }) : await writeOdt({ ...state, title });
+      const writer = { docx: writeDocx, odt: writeOdt, rtf: writeRtf }[format];
+      data = await writer({ ...state, title });
     } else if (format === 'html') {
       if (!await warnLostFeatures('HTML', state)) return false;
       data = writeHtml(state, doc.name.replace(/\.[^.]+$/, ''));
