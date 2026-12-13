@@ -18,6 +18,8 @@ import { parseOdt } from './formats/odt-read.js';
 import { writeOdt } from './formats/odt-write.js';
 import { parseRtf } from './formats/rtf-read.js';
 import { writeRtf } from './formats/rtf-write.js';
+import { parseEpub, writeEpub } from './formats/epub.js';
+import { parseDoc } from './formats/doc-read.js';
 import { parseHtml, writeHtml } from './formats/html.js';
 import { decodeText, hasFormatting, htmlToText, parseText } from './formats/text.js';
 import { printHtml } from './print.js';
@@ -1464,12 +1466,14 @@ function documentState() {
 
 const OPEN_FILTERS = () => [
   { name: plain(t('Supported documents (*.txtp *.txt %1)', '')).replace(/\s*\(.*\)$/, ''),
-    extensions: ['wsd', 'txtp', 'docx', 'odt', 'rtf', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
+    extensions: ['wsd', 'txtp', 'docx', 'doc', 'odt', 'rtf', 'epub', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
   { name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
   { name: 'TextPAD (.txtp)', extensions: ['txtp'] },
   { name: t('Word document (.docx)'), extensions: ['docx'] },
+  { name: t('Word 97-2003 document (.doc)'), extensions: ['doc'] },
   { name: t('OpenDocument Text (.odt)'), extensions: ['odt'] },
   { name: t('Rich Text Format (.rtf)'), extensions: ['rtf'] },
+  { name: t('E-book (.epub)'), extensions: ['epub'] },
   { name: 'HTML', extensions: ['html', 'htm'] },
   { name: plain(t('Plain text')), extensions: ['txt'] },
   { name: plain(t('All files (*)')).replace(/\s*\(.*\)$/, ''), extensions: ['*'] },
@@ -1525,7 +1529,17 @@ async function loadFile(file) {
     } else if (ext === 'rtf') {
       parsed = parseRtf(bytes);
       format = 'rtf';
-    } else if (['doc', 'epub', 'pdf'].includes(ext)) {
+    } else if (ext === 'epub') {
+      parsed = await parseEpub(bytes);
+      format = 'epub';
+    } else if (ext === 'doc') {
+      // .doc files are sometimes RTF (also those written by TextPAD) or DOCX
+      const head = String.fromCharCode(...bytes.subarray(0, 5));
+      if (head === '{\\rtf') parsed = parseRtf(bytes);
+      else if (head.startsWith('PK')) parsed = await parseDocx(bytes);
+      else parsed = parseDoc(bytes);
+      format = 'doc';
+    } else if (ext === 'pdf') {
       throw new FormatError(t('This file format is not supported yet: %1', `.${ext}`));
     } else {
       const { text, ok } = decodeText(bytes);
@@ -1566,6 +1580,7 @@ const SAVE_FORMATS = () => [
   { format: 'docx', name: t('Word document (.docx)'), extensions: ['docx'] },
   { format: 'odt', name: t('OpenDocument Text (.odt)'), extensions: ['odt'] },
   { format: 'rtf', name: t('Rich Text Format (.rtf)'), extensions: ['rtf'] },
+  { format: 'epub', name: t('E-book (.epub)'), extensions: ['epub'] },
   { format: 'html', name: 'HTML (.html)', extensions: ['html', 'htm'] },
   { format: 'txt', name: plain(t('Plain text')) + ' (.txt)', extensions: ['txt'] },
 ];
@@ -1574,7 +1589,7 @@ const SAVE_FORMATS = () => [
 async function save(askForPath) {
   let path = doc.path;
   let format = doc.format;
-  if (askForPath || !path || !['wsd', 'txtp', 'docx', 'odt', 'rtf', 'html', 'txt'].includes(format)) {
+  if (askForPath || !path || !['wsd', 'txtp', 'docx', 'odt', 'rtf', 'epub', 'html', 'txt'].includes(format)) {
     const formats = SAVE_FORMATS();
     const preferred = formats.find((f) => f.format === format) || formats[0];
     const ordered = [preferred, ...formats.filter((f) => f !== preferred)];
@@ -1582,7 +1597,7 @@ async function save(askForPath) {
     path = await ws.saveDialog(`${base}.${preferred.extensions[0]}`, ordered.map(({ name, extensions }) => ({ name, extensions })));
     if (!path) return false;
     const ext = extensionOf(path);
-    const known = { htm: 'html', html: 'html', txt: 'txt', txtp: 'txtp', wsd: 'wsd', docx: 'docx', odt: 'odt', rtf: 'rtf' };
+    const known = { htm: 'html', html: 'html', txt: 'txt', txtp: 'txtp', wsd: 'wsd', docx: 'docx', odt: 'odt', rtf: 'rtf', epub: 'epub' };
     if (known[ext]) {
       format = known[ext];
     } else if (TEXT_EXTENSIONS.includes(ext)) {
@@ -1602,6 +1617,9 @@ async function save(askForPath) {
       const title = doc.name.replace(/\.[^.]+$/, '');
       const writer = { docx: writeDocx, odt: writeOdt, rtf: writeRtf }[format];
       data = await writer({ ...state, title });
+    } else if (format === 'epub') {
+      if (!await warnLostFeatures('EPUB', state)) return false;
+      data = await writeEpub({ ...state, title: doc.name.replace(/\.[^.]+$/, '') });
     } else if (format === 'html') {
       if (!await warnLostFeatures('HTML', state)) return false;
       data = writeHtml(state, doc.name.replace(/\.[^.]+$/, ''));

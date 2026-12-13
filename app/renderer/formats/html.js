@@ -19,7 +19,7 @@ export function parseHtml(text) {
 
 // Notes: the mark keeps its text (data-note) so that WordSpace reads it back as a note; for
 // browsers, the label links to a list of the notes after the text (dropped when read back).
-function notesHtml(html, formats) {
+export function notesHtml(html, formats) {
   const holder = document.createElement('div');
   holder.innerHTML = html;
   const marks = noteMarks(holder);

@@ -678,3 +678,5 @@ Replace with|Ersetzen durch|Remplacer par|Sostituisci con|Vervangen door|Substit
 Size...|Größe...|Taille...|Dimensioni...|Grootte...|Tamanho...|Tamaño...
 This file format is not supported yet: %1|Dieses Dateiformat wird noch nicht unterstützt: %1|Ce format de fichier n'est pas encore pris en charge : %1|Questo formato di file non è ancora supportato: %1|Deze bestandsindeling wordt nog niet ondersteund: %1|Este formato de ficheiro ainda não é suportado: %1|Este formato de archivo aún no es compatible: %1
 Word count|Wörter zählen|Statistiques|Conteggio parole|Woorden tellen|Contar palavras|Contar palabras
+E-book (.epub)|E-Book (.epub)|Livre numérique (.epub)|E-book (.epub)|E-book (.epub)|Livro eletrónico (.epub)|Libro electrónico (.epub)
+Word 97-2003 document (.doc)|Word-97-2003-Dokument (.doc)|Document Word 97-2003 (.doc)|Documento Word 97-2003 (.doc)|Word 97-2003-document (.doc)|Documento do Word 97-2003 (.doc)|Documento de Word 97-2003 (.doc)

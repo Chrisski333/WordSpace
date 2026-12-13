@@ -60,6 +60,8 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Word-Dokumente `.docx` lesen und schreiben: Formatvorlagen (Standard, Überschriften, eigene), Zeichen- und Absatzformat, Listen (auch mehrstufig, mit Startnummer), Tabellen (verbundene Zellen, Breiten, Farben, Rahmen), Bilder, Links, Seitenumbrüche, Fuß- und Endnoten (mit Zahlenformat), Kopf- und Fußzeilen mit Seitenzahlen, Seitenformat und Ränder | umgesetzt (Bilder werden beim Speichern im Text eingebettet, nicht schwebend; Kommentare, Änderungsverfolgung, Textfelder und Textspalten aus Word werden noch nicht übernommen) |
 | OpenDocument-Texte `.odt` lesen und schreiben (LibreOffice, OpenOffice): Formatvorlagen, Zeichen- und Absatzformat, Listen, Tabellen mit verbundenen Zellen, Bilder (auch mit Textumfluss), Links, Seitenumbrüche, Fuß- und Endnoten, Kopf- und Fußzeilen mit Seitenzahlfeldern, Seitenformat | umgesetzt (Kommentare, Änderungsverfolgung, Textfelder und Bereiche mit Spalten werden noch nicht übernommen) |
 | Rich Text Format `.rtf` lesen und schreiben: Formatvorlagen, Zeichen- und Absatzformat, Listen (Listentabellen von Word und ältere `\pn`-Nummerierung), Tabellen mit verbundenen Zellen, Farben und Rahmen, Bilder (PNG/JPEG), Links, Seitenzahlfelder, Fuß- und Endnoten, Kopf- und Fußzeilen, Seitenformat; Zeichensätze und Unicode | umgesetzt |
+| E-Books `.epub` (EPUB 3) lesen und schreiben: beim Schreiben ein Kapitel mit Formatvorlagen als CSS, Bildern, Noten und Inhaltsverzeichnis aus den Überschriften; beim Lesen alle Kapitel in Lesereihenfolge mit Bildern (kopiergeschützte Bücher werden abgelehnt) | umgesetzt |
+| Word 97–2003 `.doc` lesen: Text, Überschriften, Zeichenformat (fett, kursiv, unterstrichen, Größe, Schrift, Farbe, Hervorhebung, hoch/tief), Absatzformat, Listen, Tabellen mit verbundenen Zellen, Links, Fuß- und Endnoten; als `.doc` benannte RTF- und DOCX-Dateien werden erkannt | umgesetzt (Bilder, Kopf- und Fußzeilen aus `.doc` werden noch nicht gelesen; gespeichert wird in einem anderen Format) |
 | PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken: die Seiten erscheinen genau wie in der Seitenansicht, mit Kopf- und Fußzeilen und Noten | umgesetzt |
 | Rückgängig/Wiederholen, Nachfrage beim Schließen ungespeicherter Dokumente, Dateien per Doppelklick oder Kommandozeile öffnen | umgesetzt |
 
@@ -67,7 +69,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 
 Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
-- Dateiformate EPUB und DOC (TextPAD-Dokumente lassen sich über `.txtp` übernehmen)
+- DOC: Bilder, Kopf- und Fußzeilen beim Lesen
 - DOCX/ODT: Kommentare, Änderungsverfolgung, Textfelder, Textspalten; bei DOCX schwebende Bilder beim Speichern
 - Kommentare, Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
