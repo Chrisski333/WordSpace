@@ -57,6 +57,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Rechtschreibprüfung beim Tippen mit Vorschlägen im Kontextmenü (Wörterbücher von Chromium, Sprache in den Einstellungen) | umgesetzt |
 | Vorlesen (Sprachausgabe des Systems), Wörter zählen | umgesetzt |
 | Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Kommentare, Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
+| Word-Dokumente `.docx` lesen und schreiben: Formatvorlagen (Standard, Überschriften, eigene), Zeichen- und Absatzformat, Listen (auch mehrstufig, mit Startnummer), Tabellen (verbundene Zellen, Breiten, Farben, Rahmen), Bilder, Links, Seitenumbrüche, Fuß- und Endnoten (mit Zahlenformat), Kopf- und Fußzeilen mit Seitenzahlen, Seitenformat und Ränder | umgesetzt (Bilder werden beim Speichern im Text eingebettet, nicht schwebend; Kommentare, Änderungsverfolgung, Textfelder und Textspalten aus Word werden noch nicht übernommen) |
 | PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken: die Seiten erscheinen genau wie in der Seitenansicht, mit Kopf- und Fußzeilen und Noten | umgesetzt |
 | Rückgängig/Wiederholen, Nachfrage beim Schließen ungespeicherter Dokumente, Dateien per Doppelklick oder Kommandozeile öffnen | umgesetzt |
 
@@ -64,7 +65,8 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 
 Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
-- Dateiformate DOCX, ODT, RTF, EPUB und DOC (TextPAD-Dokumente lassen sich über `.txtp` übernehmen)
+- Dateiformate ODT, RTF, EPUB und DOC (TextPAD-Dokumente lassen sich über `.txtp` übernehmen)
+- DOCX: Kommentare, Änderungsverfolgung, Textfelder, Textspalten und schwebende Bilder beim Speichern
 - Kommentare, Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
 - Codeansicht, Textspalten, OpenType-Funktionen der Typografie
