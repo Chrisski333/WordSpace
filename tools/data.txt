@@ -694,3 +694,5 @@ Unknown author|Unbekannter Autor|Auteur inconnu|Autore sconosciuto|Onbekende aut
 All|Alle|Toutes|Tutte|Alle|Todas|Todas
 As the font sets them|Wie in der Schriftart|Selon la police|Come nel carattere|Zoals in het lettertype|Como no tipo de letra|Como en la fuente
 Standard|Standard|Standard|Standard|Standaard|Padrão|Estándar
+Line %1, column %2|Zeile %1, Spalte %2|Ligne %1, colonne %2|Riga %1, colonna %2|Regel %1, kolom %2|Linha %1, coluna %2|Línea %1, columna %2
+Source code|Quellcode|Code source|Codice sorgente|Broncode|Código-fonte|Código fuente

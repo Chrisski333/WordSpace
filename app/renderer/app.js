@@ -13,6 +13,7 @@ import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './s
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
 import { Comments, CommentsPane, markSelection } from './comments.js';
+import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
 import { writeDocx } from './formats/docx-write.js';
@@ -49,11 +50,13 @@ let view;
 let ribbon;
 let commands;
 let commentsPane;
+let codeView;
 const comments = new Comments();
 let styleElement;
 let fonts = COMMON_FONTS;
 const doc = {
-  path: null, name: '', format: 'wsd', styles: new StyleSet(), extras: [], lineEnding: null,
+  path: null, name: '', format: 'wsd', styles: new StyleSet(), extras: [], lineEnding: null, kind: 'rich', language: null,
+  codeModified: false,
 };
 
 // ---------------------------------------------------------------------------
@@ -76,6 +79,15 @@ async function main() {
   editor.autoList = settings.autoList !== false;
   editorRoot.spellcheck = settings.spellcheck !== false;
   view = new PageView(document.getElementById('scroller'), editor);
+  codeView = new CodeView(document.getElementById('code-view'));
+  codeView.addEventListener('change', () => {
+    if (!doc.codeModified) {
+      doc.codeModified = true;
+      updateTitle();
+    }
+    updateStatus();
+  });
+  codeView.addEventListener('selection', () => updatePageLabel());
   commentsPane = new CommentsPane(document.getElementById('comments-pane'), view.scroller, editor, comments, {
     author: commentAuthor, modified: () => markModified(true), locale: () => language(),
   });
@@ -84,6 +96,13 @@ async function main() {
   applyStyles();
 
   commands = buildCommands();
+  // In the code view only the commands for plain text work.
+  for (const [id, c] of Object.entries(commands)) {
+    if (CODE_COMMANDS.has(id)) continue;
+    const { run, enabled } = c;
+    c.run = (...args) => (doc.kind === 'code' ? undefined : run(...args));
+    c.enabled = () => doc.kind !== 'code' && (enabled ? enabled() !== false : true);
+  }
   buildRibbon();
   buildStatusBar();
   buildBackstage();
@@ -215,12 +234,15 @@ function buildCommands() {
     about: cmd(t('About WordSpace'), 'about', () => about()),
     quit: cmd(t('Quit'), 'quit', () => window.close()),
 
-    undo: cmd(t('Undo'), 'undo', () => editor.undo(), { shortcut: 'Mod+Z', enabled: () => editor.history.canUndo() }),
-    redo: cmd(t('Redo'), 'redo', () => editor.redo(), { shortcut: 'Mod+Y', enabled: () => editor.history.canRedo() }),
-    cut: cmd(t('Cut'), 'cut', () => { editor.focus(); document.execCommand('cut'); }, { shortcut: 'Mod+X' }),
-    copy: cmd(t('Copy'), 'copy', () => { editor.focus(); document.execCommand('copy'); }, { shortcut: 'Mod+C' }),
+    undo: cmd(t('Undo'), 'undo', () => (doc.kind === 'code' ? codeCommand('undo') : editor.undo()),
+      { shortcut: 'Mod+Z', enabled: () => doc.kind === 'code' || editor.history.canUndo() }),
+    redo: cmd(t('Redo'), 'redo', () => (doc.kind === 'code' ? codeCommand('redo') : editor.redo()),
+      { shortcut: 'Mod+Y', enabled: () => doc.kind === 'code' || editor.history.canRedo() }),
+    cut: cmd(t('Cut'), 'cut', () => (doc.kind === 'code' ? codeCommand('cut') : (editor.focus(), document.execCommand('cut'))), { shortcut: 'Mod+X' }),
+    copy: cmd(t('Copy'), 'copy', () => (doc.kind === 'code' ? codeCommand('copy') : (editor.focus(), document.execCommand('copy'))), { shortcut: 'Mod+C' }),
     paste: cmd(t('Paste'), 'paste', () => pasteFromClipboard(), { shortcut: 'Mod+V' }),
-    selectAll: cmd(t('Select all'), 'selectall', () => { editor.focus(); document.execCommand('selectAll'); }, { shortcut: 'Mod+A' }),
+    selectAll: cmd(t('Select all'), 'selectall', () => (doc.kind === 'code' ? codeCommand('selectAll')
+      : (editor.focus(), document.execCommand('selectAll'))), { shortcut: 'Mod+A' }),
 
     bold: cmd(t('Bold'), 'bold', edit('bold'), { checked: state('bold'), shortcut: 'Mod+B' }),
     italic: cmd(t('Italic'), 'italic', edit('italic'), { checked: state('italic'), shortcut: 'Mod+I' }),
@@ -678,6 +700,13 @@ let statusTimer = 0;
 function updateStatus() {
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => {
+    if (doc.kind === 'code') {
+      const text = codeView.value;
+      wordsLabel.textContent = [t('Lines: %1', codeView.lineCount.toLocaleString(language())),
+        t('Characters: %1', text.length.toLocaleString(language())), languageName(codeView.language)].filter(Boolean).join('   ');
+      updatePageLabel();
+      return;
+    }
     const words = countWords(editor.plainText());
     wordsLabel.textContent = t('Words: %1', words.toLocaleString(language()));
     updatePageLabel();
@@ -685,6 +714,11 @@ function updateStatus() {
 }
 
 function updatePageLabel() {
+  if (doc.kind === 'code') {
+    const c = codeView.cursor();
+    pageLabel.textContent = t('Line %1, column %2', c.line, c.column);
+    return;
+  }
   const r = editor.range() || editor.lastRange;
   const page = editor.hasFocusInside() && r ? view.pageOf(r.startContainer) : view.visiblePage();
   pageLabel.textContent = view.printLayout ? t('Page %1 of %2', page + 1, view.pageCount) : '';
@@ -694,6 +728,29 @@ export function countWords(text) {
   const m = text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu);
   return m ? m.length : 0;
 }
+
+// Formatted text or source code (code view): the code view has only the View tab.
+function setKind(kind) {
+  doc.kind = kind;
+  const code = kind === 'code';
+  document.body.dataset.kind = kind;
+  document.getElementById('scroller').hidden = code;
+  document.getElementById('code-view').hidden = !code;
+  if (code) {
+    document.getElementById('outline-pane').hidden = true;
+    commentsPane.show(false);
+    hideFind();
+    ribbon.select('view');
+  } else {
+    document.getElementById('outline-pane').hidden = view.mode !== 'outline';
+    if (ribbon.current === 'view') ribbon.select('home');
+  }
+  ribbon.update();
+}
+
+// Commands that work in the code view (the others format text).
+const CODE_COMMANDS = new Set(['newDoc', 'open', 'save', 'saveAs', 'settings', 'about', 'quit', 'undo', 'redo', 'cut', 'copy',
+  'paste', 'selectAll', 'zoomIn', 'zoomOut', 'zoomReset', 'find', 'replace']);
 
 function setView(mode) {
   view.setMode(mode);
@@ -708,6 +765,7 @@ function setView(mode) {
 
 function setZoom(zoom) {
   const z = Math.min(5, Math.max(0.1, zoom));
+  document.getElementById('code-view').style.setProperty('--code-zoom', String(z));
   view.setZoom(z);
   zoomSlider.value = String(Math.round(z * 100));
   zoomLabel.textContent = `${Math.round(z * 100)} %`;
@@ -779,8 +837,13 @@ function connectEvents() {
       showBackstage(false);
       return;
     }
-    for (const c of Object.values(commands)) {
+    const inCode = doc.kind === 'code';
+    for (const [id, c] of Object.entries(commands)) {
       if (c.shortcut && matchesShortcut(e, c.shortcut)) {
+        if (inCode && !CODE_COMMANDS.has(id)) return;
+        // the text box of the code view handles undo, redo and the clipboard itself
+        if (inCode && ['Mod+Z', 'Mod+Y', 'Mod+C', 'Mod+X', 'Mod+V', 'Mod+A'].includes(c.shortcut) &&
+          document.activeElement === codeView.input) return;
         // the editor handles undo, redo and the clipboard itself
         if (['Mod+Z', 'Mod+Y', 'Mod+C', 'Mod+X', 'Mod+V', 'Mod+A'].includes(c.shortcut) && editor.hasFocusInside()) return;
         if (c.shortcut === 'Mod+Enter') return;  // page break: the editor
@@ -790,7 +853,7 @@ function connectEvents() {
         return;
       }
     }
-    if (e.key === 'F7') {
+    if (e.key === 'F7' && !inCode) {
       e.preventDefault();
       commands.spelling.run();
     }
@@ -911,7 +974,24 @@ async function openFontDialog() {
   }
 }
 
+function codeCommand(name) {
+  codeView.focus();
+  if (name === 'selectAll') codeView.input.select();
+  else document.execCommand(name);
+}
+
 async function pasteFromClipboard() {
+  if (doc.kind === 'code') {
+    codeView.focus();
+    if (!document.execCommand('paste')) {
+      try {
+        document.execCommand('insertText', false, await navigator.clipboard.readText());
+      } catch {
+        // no access to the clipboard
+      }
+    }
+    return;
+  }
   editor.focus();
   // The clipboard of the system: Electron allows reading it for the paste command.
   if (!document.execCommand('paste')) {
@@ -1357,17 +1437,75 @@ function showFind(replace) {
   findBar.hidden = false;
   findBar.classList.toggle('with-replace', replace);
   const r = editor.range();
-  if (r && !r.collapsed && r.toString().length < 200) findInput.value = r.toString();
+  if (doc.kind === 'code') {
+    const ta = codeView.input;
+    const selected = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    if (selected && selected.length < 200 && !selected.includes('\n')) findInput.value = selected;
+  } else if (r && !r.collapsed && r.toString().length < 200) findInput.value = r.toString();
   findInput.focus();
   findInput.select();
 }
 
 function hideFind() {
+  if (!findBar || findBar.hidden) return;
   findBar.hidden = true;
-  editor.focus();
+  if (doc.kind === 'code') codeView.focus();
+  else editor.focus();
+}
+
+// Finding in the code view: in the text of the text box.
+function codeFind(backward) {
+  const ta = codeView.input;
+  const query = findInput.value;
+  if (!query) return false;
+  const text = matchCase.checked ? ta.value : ta.value.toLowerCase();
+  const q = matchCase.checked ? query : query.toLowerCase();
+  let at = backward ? text.lastIndexOf(q, ta.selectionStart - 1) : text.indexOf(q, ta.selectionEnd);
+  if (at < 0) at = backward ? text.lastIndexOf(q) : text.indexOf(q);  // from the other end
+  if (at < 0) {
+    findStatus.textContent = t('Not found');
+    return false;
+  }
+  findStatus.textContent = '';
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(at, at + query.length);
+  // scroll the match into view: the line at a third of the height
+  const line = ta.value.slice(0, at).split('\n').length - 1;
+  const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+  ta.scrollTop = Math.max(0, line * lineHeight - ta.clientHeight / 3);
+  findInput.focus();
+  return true;
+}
+
+function codeReplace(all) {
+  const ta = codeView.input;
+  const query = findInput.value;
+  if (!query) return;
+  const same = (a) => (matchCase.checked ? a === query : a.toLowerCase() === query.toLowerCase());
+  if (!all) {
+    if (same(ta.value.slice(ta.selectionStart, ta.selectionEnd))) {
+      ta.focus();
+      document.execCommand('insertText', false, replaceInput.value);
+    }
+    codeFind(false);
+    return;
+  }
+  const flags = matchCase.checked ? 'g' : 'gi';
+  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+  const count = (ta.value.match(pattern) || []).length;
+  if (!count) {
+    findStatus.textContent = t('Not found');
+    return;
+  }
+  ta.focus();
+  ta.select();
+  // one undo step for the whole replacement
+  document.execCommand('insertText', false, ta.value.replace(pattern, () => replaceInput.value));
+  findStatus.textContent = t('%1 replaced', count);
 }
 
 function doFind(backward) {
+  if (doc.kind === 'code') return codeFind(backward);
   const range = findNext(editor.root, findInput.value, { caseSensitive: matchCase.checked }, backward);
   if (!range) {
     findStatus.textContent = t('Not found');
@@ -1380,6 +1518,7 @@ function doFind(backward) {
 }
 
 function replaceOne() {
+  if (doc.kind === 'code') return codeReplace(false);
   const sel = window.getSelection();
   const r = sel.rangeCount ? sel.getRangeAt(0) : null;
   const query = findInput.value;
@@ -1392,6 +1531,7 @@ function replaceOne() {
 }
 
 function replaceAll() {
+  if (doc.kind === 'code') return codeReplace(true);
   const ranges = findAll(editor.root, findInput.value, { caseSensitive: matchCase.checked });
   if (!ranges.length) {
     findStatus.textContent = t('Not found');
@@ -1490,6 +1630,7 @@ function applyComments(html, list) {
 }
 
 function newDocument() {
+  setKind('rich');
   doc.path = null;
   doc.name = t('Untitled');
   doc.format = settings.defaultFormat === 'html' ? 'html' : settings.defaultFormat === 'txtp' ? 'txtp' : 'wsd';
@@ -1515,6 +1656,7 @@ async function newDocumentAsk() {
 }
 
 function isModified() {
+  if (doc.kind === 'code') return !!doc.codeModified;
   return editor.history.isModified() || doc.settingsModified;
 }
 
@@ -1558,7 +1700,7 @@ function documentState() {
 
 const OPEN_FILTERS = () => [
   { name: plain(t('Supported documents (*.txtp *.txt %1)', '')).replace(/\s*\(.*\)$/, ''),
-    extensions: ['wsd', 'txtp', 'docx', 'doc', 'odt', 'rtf', 'epub', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS] },
+    extensions: [...new Set(['wsd', 'txtp', 'docx', 'doc', 'odt', 'rtf', 'epub', 'html', 'htm', 'txt', ...TEXT_EXTENSIONS, ...CODE_EXTENSIONS])] },
   { name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
   { name: 'TextPAD (.txtp)', extensions: ['txtp'] },
   { name: t('Word document (.docx)'), extensions: ['docx'] },
@@ -1568,6 +1710,7 @@ const OPEN_FILTERS = () => [
   { name: t('E-book (.epub)'), extensions: ['epub'] },
   { name: 'HTML', extensions: ['html', 'htm'] },
   { name: plain(t('Plain text')), extensions: ['txt'] },
+  { name: t('Source code'), extensions: CODE_EXTENSIONS },
   { name: plain(t('All files (*)')).replace(/\s*\(.*\)$/, ''), extensions: ['*'] },
 ];
 
@@ -1633,6 +1776,11 @@ async function loadFile(file) {
       format = 'doc';
     } else if (ext === 'pdf') {
       throw new FormatError(t('This file format is not supported yet: %1', `.${ext}`));
+    } else if (CODE_EXTENSIONS.includes(ext)) {
+      const { text, ok } = decodeText(bytes);
+      if (!ok && !await confirm(t('Open document'), t('The file is not valid UTF-8 text and cannot be edited safely.'))) return;
+      openCode(file, text, languageOf(ext));
+      return;
     } else {
       const { text, ok } = decodeText(bytes);
       if (!ok && !await confirm(t('Open document'), t('The file is not valid UTF-8 text and cannot be edited safely.'))) return;
@@ -1640,6 +1788,7 @@ async function loadFile(file) {
       doc.lineEnding = parsed.lineEnding;
       format = 'txt';
     }
+    setKind('rich');
     doc.path = file.path;
     doc.name = file.name;
     doc.format = format;
@@ -1668,6 +1817,60 @@ async function loadFile(file) {
   }
 }
 
+// A source file in the code view. The line endings are kept when it is saved.
+function openCode(file, text, lang) {
+  const crlf = (text.match(/\r\n/g) || []).length;
+  const lf = (text.match(/\n/g) || []).length - crlf;
+  doc.lineEnding = crlf > lf ? '\r\n' : lf ? '\n' : null;
+  setKind('code');
+  doc.path = file.path;
+  doc.name = file.name;
+  doc.format = 'code';
+  doc.language = lang;
+  doc.codeModified = false;
+  doc.extras = [];
+  comments.clear();
+  editor.setHtml('<p><br></p>');
+  codeView.setText(text.replace(/\r\n?/g, '\n'), lang);
+  codeView.focus();
+  updateTitle();
+  updateStatus();
+  syncRibbon();
+}
+
+async function saveCode(askForPath) {
+  let path = doc.path;
+  if (askForPath || !path) {
+    const ext = extensionOf(doc.name) || 'txt';
+    path = await ws.saveDialog(doc.path || doc.name, [
+      { name: languageName(doc.language) || plain(t('Plain text')), extensions: [ext] },
+      { name: plain(t('Plain text')), extensions: ['txt'] },
+    ]);
+    if (!path) return false;
+  }
+  const ending = settings.lineEndings === 'crlf' ? '\r\n' : settings.lineEndings === 'lf' ? '\n'
+    : doc.lineEnding || (info.platform === 'win32' ? '\r\n' : '\n');
+  try {
+    await ws.writeFile(path, codeView.value.replace(/\n/g, ending));
+  } catch (err) {
+    message(t('Save failed'), t('Could not save "%1":\n%2', basename(path), String(err?.message || err)));
+    return false;
+  }
+  doc.path = path;
+  doc.name = basename(path);
+  const lang = languageOf(extensionOf(path));
+  if (lang !== doc.language) {
+    doc.language = lang;
+    codeView.language = lang;
+    codeView.render();
+  }
+  doc.codeModified = false;
+  updateTitle();
+  updateStatus();
+  toast(t('Document saved'));
+  return true;
+}
+
 const SAVE_FORMATS = () => [
   { format: 'wsd', name: `${t('WordSpace document')} (.wsd)`, extensions: ['wsd'] },
   { format: 'txtp', name: 'TextPAD (.txtp)', extensions: ['txtp'] },
@@ -1681,6 +1884,7 @@ const SAVE_FORMATS = () => [
 
 // Saves the document. Returns true when it was saved.
 async function save(askForPath) {
+  if (doc.kind === 'code') return saveCode(askForPath);
   let path = doc.path;
   let format = doc.format;
   if (askForPath || !path || !['wsd', 'txtp', 'docx', 'odt', 'rtf', 'epub', 'html', 'txt'].includes(format)) {

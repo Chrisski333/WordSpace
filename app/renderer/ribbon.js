@@ -79,7 +79,7 @@ export class Ribbon {
       page.append(el('div', { class: 'rb-group' }, content, el('div', { class: 'rb-group-label' }, group.label)));
     }
     const tab = el('button', {
-      type: 'button', role: 'tab', class: 'ribbon-tab' + (contextual ? ' contextual' : ''), hidden: contextual,
+      type: 'button', role: 'tab', class: 'ribbon-tab' + (contextual ? ' contextual' : ''), hidden: contextual, 'data-tab': id,
       onmousedown: (e) => e.preventDefault(),
       onclick: () => this.select(id),
       ondblclick: () => this.setCollapsed(!this.collapsed),
