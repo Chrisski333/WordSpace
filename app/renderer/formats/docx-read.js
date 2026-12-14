@@ -873,6 +873,16 @@ class DocxReader {
         const align = anchor.getElementsByTagNameNS('*', 'positionH')[0];
         const a = align ? child(align, 'align')?.textContent : null;
         img.dataset.wrap = a === 'right' || a === 'outside' ? 'right' : 'left';
+      } else if (anchor.getElementsByTagNameNS('*', 'wrapNone')[0]) {
+        // behind or in front of the text, at its offset (kept for .wsd/.txtp)
+        img.dataset.wrap = attr(anchor, 'behindDoc') === '1' ? 'behind' : 'front';
+        const offset = (name) => {
+          const pos = anchor.getElementsByTagNameNS('*', name)[0];
+          const v = parseInt(child(pos, 'posOffset')?.textContent || '0', 10);
+          return String(Math.round((Number.isFinite(v) ? v : 0) / 9525));
+        };
+        img.dataset.offsetX = offset('positionH');
+        img.dataset.offsetY = offset('positionV');
       }
     }
     const docPr = node.getElementsByTagNameNS('*', 'docPr')[0];

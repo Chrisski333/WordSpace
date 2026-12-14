@@ -214,7 +214,7 @@ body[data-view="read"] #notes-layer { max-width: 860px; margin: 0 auto; padding:
 
 #editor {
   position: absolute; outline: none; user-select: text; cursor: text; caret-color: #000; display: flow-root;
-  min-height: 40px; background: transparent;
+  min-height: 40px; background: transparent; isolation: isolate;
 }
 body:not([data-view="print"]):not([data-view="outline"]) #zoomer { margin: 0; width: auto !important; }
 body:not([data-view="print"]):not([data-view="outline"]) #canvas { width: auto !important; }
@@ -392,3 +392,4 @@ table.stats td:last-child { text-align: right; font-variant-numeric: tabular-num
 #editor .ws-columns { margin: 0; padding: 0; }
 #editor .ws-columns > :first-child { margin-top: 0; }
 body[data-view="print"] #editor .ws-columns, body[data-view="outline"] #editor .ws-columns { column-height: var(--ws-col-height); column-wrap: wrap; row-gap: var(--ws-col-row-gap); }
+#editor img[data-wrap="front"], #editor img[data-wrap="behind"] { cursor: move; }

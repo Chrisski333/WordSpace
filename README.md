@@ -58,6 +58,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Literaturverwaltung: Quellen verwalten (Buch, Artikel, Kapitel, Webseite, …), Import/Export BibTeX und RIS, Zitate (Autor–Jahr oder Nummern, mit Seitenangabe; Doppelklick bearbeitet), Literaturverzeichnis; gespeichert in .wsd/.txtp (kompatibel mit TextPAD) | umgesetzt |
 | Audio und Video im Dokument (MP3, WAV, OGG, FLAC, M4A, MP4, WebM, …, bis 40 MB): als Bild im Text (Player-Leiste bzw. erstes Videobild), Abspielen per Doppelklick oder „Abspielen“; gespeichert in .wsd/.txtp (kompatibel mit TextPAD) | umgesetzt |
 | Textspalten (Layout → Spalten): bis zu vier Spalten je Abschnitt, Abstand, Trennlinie, ausgeglichene Spalten am Abschnittsende; für das ganze Dokument, den Abschnitt oder ab einem Absatz (neue Seite); in der Seitenansicht, beim Drucken und im PDF; gespeichert in .wsd/.txtp (wie TextPAD), DOCX, ODT und RTF (lesen und schreiben) | umgesetzt |
+| Bilder links/rechts mit Textumfluss sowie hinter oder vor dem Text (mit der Maus verschiebbar); in DOCX, ODT und .wsd/.txtp gespeichert | umgesetzt |
 | Grammatikprüfung beim Tippen (blau markiert): doppelte Wörter, mehrere Leerzeichen, Leerzeichen vor bzw. fehlend nach Satzzeichen, Kleinbuchstabe am Satzanfang, Klammern ohne Gegenstück; Korrektur und „Ignorieren“ im Kontextmenü | umgesetzt |
 | Vorlesen (Sprachausgabe des Systems), Wörter zählen | umgesetzt |
 | Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
@@ -76,8 +77,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
 - DOC: Bilder, Kopf- und Fußzeilen beim Lesen
-- DOCX/ODT: Änderungsverfolgung, Textfelder; bei DOCX schwebende Bilder beim Speichern
-  (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
+- DOCX/ODT: Änderungsverfolgung, Textfelder
 - Textspalten mit unterschiedlichen Breiten werden gespeichert, aber gleich breit angezeigt
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)
 - Diktieren

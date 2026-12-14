@@ -530,6 +530,7 @@ function buildRibbon() {
       { menu: () => [
         ['inline', t('In line with text'), 'wrapinline'], ['left', t('Left, text on the right'), 'wrapleft'],
         ['right', t('Right, text on the left'), 'wrapright'],
+        ['behind', t('Behind text'), 'wrapbehind'], ['front', t('In front of text'), 'wrapfront'],
       ].map(([mode, label, iconName]) => ({
         label, icon: iconName, checked: (editor.currentImage()?.dataset.wrap || 'inline') === mode, run: () => setImageWrap(mode),
       })), icon: 'wrap', label: t('Wrap text') },
@@ -852,6 +853,7 @@ function connectEvents() {
     grammar.schedule(100);
   });
   editor.root.addEventListener('contextmenu', (event) => grammarMenu(event));
+  editor.root.addEventListener('mousedown', (event) => dragFreeImage(event));
   // A double click on the picture of an audio or video file plays it.
   editor.root.addEventListener('dblclick', (event) => {
     const img = event.target.closest?.('img[data-media]');
@@ -1502,7 +1504,43 @@ function setImageWrap(mode) {
   editor.edit(() => {
     if (mode === 'inline') delete img.dataset.wrap;
     else img.dataset.wrap = mode;
+    if (mode !== 'behind' && mode !== 'front') {
+      delete img.dataset.offsetX;
+      delete img.dataset.offsetY;
+    }
   });
+}
+
+// Pictures behind or in front of the text are moved with the mouse (their offset from the
+// paragraph). While dragging only a transform moves; the offset is set at the end (one undo step).
+function dragFreeImage(event) {
+  const img = event.target;
+  if (event.button !== 0 || img.nodeName !== 'IMG' || !['behind', 'front'].includes(img.dataset.wrap)) return;
+  if (view.mode === 'read') return;
+  event.preventDefault();
+  const x0 = event.clientX;
+  const y0 = event.clientY;
+  const z = view.printLayout ? view.zoom : 1;
+  let dx = 0;
+  let dy = 0;
+  const move = (e) => {
+    dx = (e.clientX - x0) / z;
+    dy = (e.clientY - y0) / z;
+    img.style.translate = `${dx}px ${dy}px`;
+  };
+  const up = () => {
+    document.removeEventListener('mousemove', move, true);
+    document.removeEventListener('mouseup', up, true);
+    img.style.removeProperty('translate');
+    if (!img.getAttribute('style')) img.removeAttribute('style');
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    editor.edit(() => {
+      img.dataset.offsetX = String(Math.round((parseFloat(img.dataset.offsetX) || 0) + dx));
+      img.dataset.offsetY = String(Math.round((parseFloat(img.dataset.offsetY) || 0) + dy));
+    });
+  };
+  document.addEventListener('mousemove', move, true);
+  document.addEventListener('mouseup', up, true);
 }
 
 // ---------------------------------------------------------------------------

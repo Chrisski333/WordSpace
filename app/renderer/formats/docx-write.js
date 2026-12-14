@@ -458,13 +458,29 @@ class DocxWriter {
     const cx = Math.round(w * PX_EMU);
     const cy = Math.round(h * PX_EMU);
     const alt = esc(img.getAttribute('alt') || '');
-    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>` +
-      `<wp:docPr id="${n}" name="Picture ${n}" descr="${alt}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>` +
+    const graphic = `<wp:docPr id="${n}" name="Picture ${n}" descr="${alt}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>` +
       '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>' +
       `<pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.png"/><pic:cNvPicPr/></pic:nvPicPr>` +
       `<pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
       `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
-      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+      '</pic:pic></a:graphicData></a:graphic>';
+    const wrap = img.dataset.wrap;
+    if (['left', 'right', 'behind', 'front'].includes(wrap)) {
+      // A floating picture: at the left or right edge with the text around it, or behind or in
+      // front of the text at its offset from the paragraph.
+      const side = wrap === 'left' || wrap === 'right';
+      const offset = (v) => Math.round((parseFloat(v) || 0) * PX_EMU);
+      const horizontal = side ? `<wp:align>${wrap}</wp:align>` : `<wp:posOffset>${offset(img.dataset.offsetX)}</wp:posOffset>`;
+      const vertical = `<wp:posOffset>${side ? 0 : offset(img.dataset.offsetY)}</wp:posOffset>`;
+      return `<w:r><w:drawing><wp:anchor distT="0" distB="${side ? 57150 : 0}" distL="${wrap === 'right' ? 114300 : 0}" distR="${wrap === 'left' ? 114300 : 0}" ` +
+        `simplePos="0" relativeHeight="${251658240 + n}" behindDoc="${wrap === 'behind' ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1">` +
+        `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column">${horizontal}</wp:positionH>` +
+        `<wp:positionV relativeFrom="paragraph">${vertical}</wp:positionV><wp:extent cx="${cx}" cy="${cy}"/>` +
+        `<wp:effectExtent l="0" t="0" r="0" b="0"/>${side ? '<wp:wrapSquare wrapText="bothSides"/>' : '<wp:wrapNone/>'}` +
+        `${graphic}</wp:anchor></w:drawing></w:r>`;
+    }
+    return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/>` +
+      `${graphic}</wp:inline></w:drawing></w:r>`;
   }
 
   // ---- notes --------------------------------------------------------------

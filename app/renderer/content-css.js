@@ -21,6 +21,12 @@ export const CONTENT_CSS = `
 .ws-doc img[width] { height: auto; }
 .ws-doc img[data-wrap="left"], .ws-doc table[data-wrap="left"] { float: left; margin: 0 12px 6px 0; }
 .ws-doc img[data-wrap="right"], .ws-doc table[data-wrap="right"] { float: right; margin: 0 0 6px 12px; }
+.ws-doc :is(p, h1, h2, h3, h4, h5, h6, li):has(img[data-wrap="behind"], img[data-wrap="front"]) { position: relative; }
+.ws-doc img[data-wrap="behind"], .ws-doc img[data-wrap="front"] {
+  position: absolute; left: attr(data-offset-x px, 0px); top: attr(data-offset-y px, 0px); max-width: none;
+}
+.ws-doc img[data-wrap="behind"] { z-index: -1; }
+.ws-doc img[data-wrap="front"] { z-index: 1; }
 .ws-doc pre { font-family: Consolas, "DejaVu Sans Mono", Menlo, monospace; white-space: pre-wrap; }
 .ws-doc blockquote { margin-left: 24pt; }
 .ws-doc sup.ws-note[data-kind="foot"] { counter-increment: ws-foot; }
