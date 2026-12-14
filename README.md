@@ -66,7 +66,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | OpenDocument-Texte `.odt` lesen und schreiben (LibreOffice, OpenOffice): Formatvorlagen, Zeichen- und Absatzformat, Listen, Tabellen mit verbundenen Zellen, Bilder (auch mit Textumfluss), Links, Seitenumbrüche, Fuß- und Endnoten, Kopf- und Fußzeilen mit Seitenzahlfeldern, Seitenformat | umgesetzt (Änderungsverfolgung, Textfelder und Bereiche mit Spalten werden noch nicht übernommen) |
 | Rich Text Format `.rtf` lesen und schreiben: Formatvorlagen, Zeichen- und Absatzformat, Listen (Listentabellen von Word und ältere `\pn`-Nummerierung), Tabellen mit verbundenen Zellen, Farben und Rahmen, Bilder (PNG/JPEG), Links, Seitenzahlfelder, Fuß- und Endnoten, Kopf- und Fußzeilen, Seitenformat; Zeichensätze und Unicode | umgesetzt |
 | E-Books `.epub` (EPUB 3) lesen und schreiben: beim Schreiben ein Kapitel mit Formatvorlagen als CSS, Bildern, Noten und Inhaltsverzeichnis aus den Überschriften; beim Lesen alle Kapitel in Lesereihenfolge mit Bildern (kopiergeschützte Bücher werden abgelehnt) | umgesetzt |
-| Word 97–2003 `.doc` lesen: Text, Überschriften, Zeichenformat (fett, kursiv, unterstrichen, Größe, Schrift, Farbe, Hervorhebung, hoch/tief), Absatzformat, Listen, Tabellen mit verbundenen Zellen, Links, Fuß- und Endnoten; als `.doc` benannte RTF- und DOCX-Dateien werden erkannt | umgesetzt (Bilder, Kopf- und Fußzeilen aus `.doc` werden noch nicht gelesen; gespeichert wird in einem anderen Format) |
+| Word 97–2003 `.doc` lesen: Text, Überschriften, Zeichenformat (fett, kursiv, unterstrichen, Größe, Schrift, Farbe, Hervorhebung, hoch/tief), Absatzformat, Listen, Tabellen mit verbundenen Zellen, Links, Fuß- und Endnoten, Seiteneinrichtung, Textspalten, Kopf- und Fußzeilen mit Seitenzahlen, eingebettete und umflossene Bilder (PNG, JPEG, BMP); als `.doc` benannte RTF- und DOCX-Dateien werden erkannt | umgesetzt (WMF-/EMF-Grafiken werden übersprungen; gespeichert wird in einem anderen Format) |
 | PDF-Export (mit Lesezeichen aus den Überschriften und Tags) und Drucken: die Seiten erscheinen genau wie in der Seitenansicht, mit Kopf- und Fußzeilen und Noten | umgesetzt |
 | Codeansicht für Quelltexte (CSS, JavaScript, PHP, C, C++, C#, Rust, Python, Swift, XML, TeX): feste Schriftbreite, Zeilennummern, Syntaxhervorhebung (hell und dunkel), Einrückung bei Enter, Tab/Umschalt+Tab, Suchen und Ersetzen, Zeile/Spalte, Zeilen und Zeichen in der Statusleiste; Zeilenenden bleiben erhalten | umgesetzt (einfacher Scanner wie in TextPAD, kein vollständiger Parser; HTML-Dateien öffnen als Dokument) |
 | Kommentare: zu markiertem Text hinzufügen, im Bereich neben den Seiten bearbeiten, beantworten, als erledigt markieren, löschen, vorheriger/nächster; Name aus den Einstellungen; gespeichert in `.wsd`/`.txtp`, DOCX (mit Antworten und Status), ODT (mit Antworten und Status) und RTF | umgesetzt |
@@ -76,7 +76,6 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 
 Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
-- DOC: Bilder, Kopf- und Fußzeilen beim Lesen
 - DOCX/ODT: Änderungsverfolgung, Textfelder
 - Textspalten mit unterschiedlichen Breiten werden gespeichert, aber gleich breit angezeigt
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)

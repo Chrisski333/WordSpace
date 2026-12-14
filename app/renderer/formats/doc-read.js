@@ -10,13 +10,17 @@
 // character formats bold, italic, underline, strike-out, size, font, colour, highlighting,
 // super-/subscript and capitals, alignment, indents and spacing, page breaks, lists (with their
 // number format from the list tables), tables (from the cell and row marks), hyperlinks and
-// the results of other fields, footnotes and endnotes. Pictures, headers and footers are not
-// read yet. Encrypted files are refused; all sizes are limited.
+// the results of other fields, footnotes and endnotes, the page setup and text columns of the
+// sections (SEPX), headers and footers (with page number fields), inline pictures (PICF in the
+// "Data" stream) and floating pictures (FSPA anchors with the shapes and the blip store of the
+// OfficeArt drawing). Metafile pictures (WMF/EMF/PICT) are skipped. Encrypted files are refused;
+// all sizes are limited.
 
 import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
-import { defaultHeaderFooter, defaultPage } from '../pages.js';
+import { PAPER_SIZES, defaultHeaderFooter, defaultPage } from '../pages.js';
+import { equalColumns, wrapSections } from '../columns.js';
 import { FormatError } from './txtp.js';
 import { t } from '../i18n.js';
 
@@ -25,6 +29,7 @@ const FREE_SECTOR = 0xffffffff;
 const MAX_CHARACTERS = 50_000_000;
 const MAX_ROWS = 5000;
 const MAX_COLUMNS = 64;
+const TWIP_MM = 25.4 / 1440;
 const CP1252 = [0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
   0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178];
 const ICO = [null, '#000000', '#0000ff', '#00ffff', '#00ff00', '#ff00ff', '#ff0000', '#ffff00', '#ffffff', '#000080', '#008080',
@@ -199,7 +204,7 @@ function applyChar(props, d, start, end, base = {}) {
       case 0x083b: props.caps = toggle(u8(d, o), base.caps); break;
       case 0x083a: props.smallCaps = toggle(u8(d, o), base.smallCaps); break;
       case 0x083c: props.hidden = toggle(u8(d, o), base.hidden); break;
-      case 0x0818: props.special = u8(d, o) !== 0; break;  // sprmCFSpec: the character is a picture, note mark, ...
+      case 0x0855: props.special = u8(d, o) !== 0; break;  // sprmCFSpec: the character is a picture, note mark, ...
       case 0x2a3e: props.underline = u8(d, o) !== 0; break;
       case 0x4a43: props.size = u16(d, o) / 2; break;
       case 0x2a42: props.color = ICO[u8(d, o)] || null; break;
@@ -212,6 +217,8 @@ function applyChar(props, d, start, end, base = {}) {
       case 0x2a48: props.vert = ['', 'super', 'sub'][u8(d, o)] || ''; break;
       case 0x4a4f: props.font = u16(d, o); break;
       case 0x4a30: props.charStyle = u16(d, o); break;
+      case 0x6a03: props.picture = u32(d, o); break;      // sprmCPicLocation
+      case 0x0806: props.dataField = u8(d, o) !== 0; break;  // sprmCFData: form field data, no picture
       default: break;
     }
   }
@@ -263,6 +270,7 @@ function applyPara(props, d, start, end) {
 class DocReader {
   constructor(bytes) {
     const file = new CompoundFile(bytes);
+    this.file = file;
     this.word = file.stream('WordDocument');
     const w = this.word;
     if (!w || w.length < 0x1aa || u16(w, 0) !== 0xa5ec) throw err();
@@ -282,13 +290,199 @@ class DocReader {
     this.readLists();
     this.chpx = this.readFkps(12, false);
     this.papx = this.readFkps(13, true);
+    this.readSections();
+    this.readDrawing();
     const notes = { foot: this.notes(2, 3, this.ccp.text), end: this.notes(46, 47, this.ccp.text + this.ccp.ftn + this.ccp.hdd + this.ccp.mcr + this.ccp.atn) };
     this.noteTexts = notes;
     const holder = document.createElement('div');
+    this.sectionEnds = [];
     this.build(0, this.ccp.text, holder, false);
+    const last = this.sections[this.sections.length - 1];
+    wrapSections(holder, [...this.sectionEnds, { last: holder.lastChild, def: last ? last.sep.columns : null }]);
     const clean = document.createElement('div');
     clean.append(sanitizeFragment(holder.innerHTML));
-    return { html: clean.innerHTML || '<p><br></p>', page: defaultPage(), hf: defaultHeaderFooter(), styles: this.styleSet, noteFormats: defaultNoteFormats(), extras: [] };
+    const first = this.sections[0]?.sep || readSep(null, 0, 0);
+    return { html: clean.innerHTML || '<p><br></p>', page: pageOf(first), hf: this.headersFooters(first), styles: this.styleSet, noteFormats: defaultNoteFormats(), extras: [] };
+  }
+
+  // ---- sections -------------------------------------------------------------
+
+  // The sections (PlcfSed): their CP ranges and properties.
+  readSections() {
+    this.sections = [];
+    this.sectionMarks = new Map();
+    const { fc, lcb } = this.fcLcb(6);
+    const tb = this.table;
+    if (lcb < 16 || fc + lcb > tb.length) return;
+    const n = Math.min(Math.floor((lcb - 4) / 16), 10000);
+    for (let i = 0; i < n; i++) {
+      const start = u32(tb, fc + i * 4);
+      const end = u32(tb, fc + (i + 1) * 4);
+      const fcSepx = u32(tb, fc + (n + 1) * 4 + i * 12 + 2);
+      let sep;
+      if (fcSepx !== 0xffffffff && fcSepx + 2 <= this.word.length) {
+        const cb = u16(this.word, fcSepx);
+        sep = readSep(this.word, fcSepx + 2, Math.min(this.word.length, fcSepx + 2 + cb));
+      } else {
+        sep = readSep(null, 0, 0);
+      }
+      this.sections.push({ start, end, sep });
+      if (i + 1 < n) this.sectionMarks.set(end - 1, i);
+    }
+  }
+
+  // Headers and footers of the first section (PlcfHdd): six separator stories, then six stories
+  // per section (even header, odd header, even footer, odd footer, first header, first footer).
+  headersFooters(sep) {
+    const hf = defaultHeaderFooter();
+    hf.differentFirstPage = sep.titlePage;
+    hf.numberFormat = ['arabic', 'roman', 'lowerRoman', 'upper', 'lower'][sep.nfc] || 'arabic';
+    if (sep.restart && sep.pgnStart > 0) hf.firstNumber = sep.pgnStart;
+    const dop = this.fcLcb(31);
+    if (dop.lcb >= 2 && dop.fc + 2 <= this.table.length) hf.differentOddEven = (u8(this.table, dop.fc) & 1) !== 0;
+    const { fc, lcb } = this.fcLcb(11);
+    const tb = this.table;
+    if (!this.ccp.hdd || lcb < 4 * 13 || fc + lcb > tb.length) return hf;
+    const base = this.ccp.text + this.ccp.ftn;
+    const count = Math.floor(lcb / 4);
+    const story = (i) => {
+      if (i + 1 >= count) return '';
+      const start = base + u32(tb, fc + i * 4);
+      const end = base + u32(tb, fc + (i + 1) * 4);
+      if (end <= start || end > this.text.length || end - start > 1_000_000) return '';
+      const holder = document.createElement('div');
+      this.build(start, end, holder, 'header');
+      // the empty paragraph that ends a story
+      while (holder.childNodes.length > 1 && holder.lastChild.nodeName === 'P' && !holder.lastChild.textContent && !holder.lastChild.querySelector('img')) holder.lastChild.remove();
+      return holder.textContent.trim() || holder.querySelector('img') ? holder.innerHTML : '';
+    };
+    hf.header.even = story(6);
+    hf.header.primary = story(7);
+    hf.footer.even = story(8);
+    hf.footer.primary = story(9);
+    hf.header.first = story(10);
+    hf.footer.first = story(11);
+    return hf;
+  }
+
+  // ---- pictures ---------------------------------------------------------------
+
+  // The OfficeArt drawing (DggInfo): the blip store and, per shape id, its blip.
+  readDrawing() {
+    this.blips = [];
+    this.shapeBlips = new Map();
+    const { fc, lcb } = this.fcLcb(50);
+    const tb = this.table;
+    if (!lcb || fc + lcb > tb.length) return;
+    let pos = fc;
+    const end = fc + lcb;
+    let guard = 0;
+    while (pos + 8 <= end && guard++ < 1000) {
+      const type = u16(tb, pos + 2);
+      const len = u32(tb, pos + 4);
+      const next = pos + 8 + len;
+      if (next > end) break;
+      if (type === 0xf000) {
+        // the blip store
+        walkRecords(tb, pos + 8, next, (t, inst, o, l) => {
+          if (t === 0xf007) this.blips.push(this.fbseBlip(tb, o, l));
+          return t === 0xf001;
+        });
+      } else if (type === 0xf002) {
+        // the shapes: shape id and blip index
+        walkRecords(tb, pos + 8, next, (t, inst, o, l) => {
+          if (t === 0xf004) {
+            let spid = null;
+            let pib = null;
+            walkRecords(tb, o, o + l, (t2, inst2, o2, l2) => {
+              if (t2 === 0xf00a && l2 >= 4) spid = u32(tb, o2);
+              if (t2 === 0xf00b) pib = optionValue(tb, inst2, o2, l2, 0x0104);
+              return false;
+            });
+            if (spid !== null && pib) this.shapeBlips.set(spid, pib);
+            return false;
+          }
+          return t === 0xf003 || t === 0xf002;
+        });
+      }
+      // every drawing (OfficeArtWordDrawing) starts with a byte: main document or headers
+      pos = next + (type === 0xf000 || type === 0xf002 ? 1 : 0);
+    }
+  }
+
+  // The blip of a blip store entry: embedded, or in the WordDocument stream at foDelay.
+  fbseBlip(d, o, l) {
+    if (l < 36) return null;
+    const size = u32(d, o + 20);
+    const delay = u32(d, o + 28);
+    const name = u8(d, o + 33);
+    if (l > 36 + name + 8) return blipOf(d, o + 36 + name, o + l);
+    if (size && delay !== 0xffffffff && delay + size <= this.word.length) return blipOf(this.word, delay, delay + size);
+    return null;
+  }
+
+  // An inline picture: the PICF at "location" in the Data stream.
+  inlinePicture(location) {
+    if (this.dataStream === undefined) this.dataStream = this.file.stream('Data');
+    const d = this.dataStream;
+    if (!d || location + 68 > d.length) return null;
+    const lcb = u32(d, location);
+    const cbHeader = u16(d, location + 4);
+    if (cbHeader < 68 || lcb < cbHeader || location + lcb > d.length) return null;
+    const mm = u16(d, location + 6);
+    let start = location + cbHeader;
+    if (mm === 0x66) start += 1 + u8(d, start);
+    let blip = null;
+    walkRecords(d, start, location + lcb, (t, inst, o, l) => {
+      if (blip) return false;
+      if (t === 0xf007) blip = this.fbseBlip(d, o, l);
+      else if (t >= 0xf018 && t <= 0xf117) blip = blipOf(d, o - 8, o + l);
+      return t === 0xf004 || t === 0xf003;
+    });
+    if (!blip) return null;
+    const mx = u16(d, location + 32) || 1000;
+    const my = u16(d, location + 34) || 1000;
+    const w = Math.round(i16(d, location + 28) * mx / 1000 / 15);
+    const h = Math.round(i16(d, location + 30) * my / 1000 / 15);
+    return pictureElement(blip, w, h);
+  }
+
+  // A floating picture: the shape anchored at cp (PlcSpaMom, or PlcSpaHdr in headers).
+  floatingPicture(cp, header) {
+    const key = header ? 'spaHdr' : 'spaMom';
+    if (!this[key]) {
+      this[key] = new Map();
+      const { fc, lcb } = this.fcLcb(header ? 41 : 40);
+      const tb = this.table;
+      if (lcb >= 30 && fc + lcb <= tb.length) {
+        const n = Math.min(Math.floor((lcb - 4) / 30), 10000);
+        for (let i = 0; i < n; i++) {
+          const o = fc + (n + 1) * 4 + i * 26;
+          this[key].set(u32(tb, fc + i * 4), {
+            spid: u32(tb, o), left: i32(tb, o + 4), top: i32(tb, o + 8), right: i32(tb, o + 12), bottom: i32(tb, o + 16), flags: u16(tb, o + 20),
+          });
+        }
+      }
+    }
+    const spa = this[key].get(header ? cp - this.ccp.text - this.ccp.ftn : cp);
+    if (!spa) return null;
+    const pib = this.shapeBlips.get(spa.spid);
+    const blip = pib ? this.blips[pib - 1] : null;
+    if (!blip) return null;
+    const img = pictureElement(blip, Math.round((spa.right - spa.left) / 15), Math.round((spa.bottom - spa.top) / 15));
+    if (!img) return null;
+    const wr = (spa.flags >> 5) & 0x0f;
+    const wrk = (spa.flags >> 9) & 0x0f;
+    if (wr === 3) {
+      img.dataset.wrap = spa.flags & 0x4000 ? 'behind' : 'front';
+      img.dataset.offsetX = String(Math.round(spa.left / 15));
+      img.dataset.offsetY = String(Math.round(spa.top / 15));
+    } else if (wr !== 1) {
+      const sep = this.sections[0]?.sep;
+      const textWidth = sep ? sep.width - sep.left - sep.right : 9000;
+      img.dataset.wrap = wrk === 1 ? 'right' : wrk === 2 ? 'left' : (spa.left + spa.right) / 2 > textWidth / 2 ? 'right' : 'left';
+    }
+    return img;
   }
 
   // ---- text ---------------------------------------------------------------
@@ -740,7 +934,11 @@ class DocReader {
         if (f) {
           f.result = true;
           const m = /^\s*HYPERLINK\s+(\\l\s+)?"([^"]*)"/i.exec(f.instr) || /^\s*HYPERLINK\s+(\\l\s+)?(\S+)/i.exec(f.instr);
-          if (m && m[2]) {
+          const page = /^\s*(PAGE|NUMPAGES|SECTIONPAGES)\b/i.exec(f.instr);
+          if (page) {
+            f.skip = true;
+            para.push({ text: page[1].toUpperCase() === 'PAGE' ? '{PAGE}' : '{PAGES}', props: this.charPropsAt(cp, this.paraPropsAt(cp).style.char), link: null });
+          } else if (m && m[2]) {
             const a = document.createElement('a');
             a.setAttribute('href', m[1] ? `#${m[2]}` : m[2]);
             f.link = a;
@@ -757,6 +955,7 @@ class DocReader {
         field.instr += text[cp];
         continue;
       }
+      if (field?.skip && ch !== 0x0d) continue;
       const link = [...fields].reverse().find((f) => f.link)?.link || null;
       if (ch === 0x0d) {
         endParagraph(cp, 'par');
@@ -778,6 +977,17 @@ class DocReader {
       }
       if (ch === 0x0c) {
         if (para.length) endParagraph(cp, 'par');
+        const section = inNote ? undefined : this.sectionMarks?.get(cp);
+        if (section !== undefined) {
+          // the end of a section: its text columns, and a page break before the next one
+          if (table) finishTable();
+          const here = this.sections[section].sep;
+          const next = this.sections[section + 1]?.sep;
+          this.sectionEnds.push({ last: out.lastChild, def: here.columns });
+          pendingBreak = !here.columns && !next?.columns && next?.bkc !== 0;
+          lists.length = 0;
+          continue;
+        }
         pendingBreak = true;
         continue;
       }
@@ -801,7 +1011,14 @@ class DocReader {
         para.push({ node: createMark(kind, html), link });
         continue;
       }
-      if (props.special) continue;   // pictures, objects, the number inside a note
+      if (props.special) {
+        // pictures; other special characters (objects, the number inside a note) are skipped
+        let img = null;
+        if (ch === 0x01 && props.picture !== undefined && !props.dataField) img = this.inlinePicture(props.picture);
+        else if (ch === 0x08) img = this.floatingPicture(cp, inNote === 'header');
+        if (img) para.push({ node: img, link });
+        continue;
+      }
       let s;
       if (ch === 0x0b) {
         para.push({ node: document.createElement('br'), link });
@@ -916,6 +1133,135 @@ function spanFor(p, base, fonts) {
   if (p.caps && !base.caps) s.textTransform = 'uppercase';
   if (p.smallCaps && !base.smallCaps) s.fontVariant = 'small-caps';
   return span.getAttribute('style') ? span : null;
+}
+
+// ---------------------------------------------------------------------------
+// Sections and pictures
+// ---------------------------------------------------------------------------
+
+// Section properties (SEP) from the sprms of a SEPX, on top of Word's defaults (twips).
+function readSep(d, start, end) {
+  const sep = { width: 12240, height: 15840, left: 1800, right: 1800, top: 1440, bottom: 1440, landscape: false, titlePage: false,
+    columns: null, count: 1, gap: 720, separator: false, bkc: 2, nfc: 0, restart: false, pgnStart: 1 };
+  if (d) {
+    for (const { sprm, o } of sprms(d, start, end)) {
+      switch (sprm) {
+        case 0xb01f: sep.width = u16(d, o); break;
+        case 0xb020: sep.height = u16(d, o); break;
+        case 0xb021: sep.left = u16(d, o); break;
+        case 0xb022: sep.right = u16(d, o); break;
+        case 0x9023: sep.top = Math.abs(i16(d, o)); break;
+        case 0x9024: sep.bottom = Math.abs(i16(d, o)); break;
+        case 0x301d: sep.landscape = u8(d, o) === 2; break;
+        case 0x300a: sep.titlePage = u8(d, o) !== 0; break;
+        case 0x500b: sep.count = u16(d, o) + 1; break;
+        case 0x900c: sep.gap = u16(d, o); break;
+        case 0x3019: sep.separator = u8(d, o) !== 0; break;
+        case 0x3009: sep.bkc = u8(d, o); break;
+        case 0x300e: sep.nfc = u8(d, o); break;
+        case 0x3011: sep.restart = u8(d, o) !== 0; break;
+        case 0x501c: sep.pgnStart = u16(d, o); break;
+        default: break;
+      }
+    }
+  }
+  if (sep.count > 1) {
+    const def = equalColumns(Math.min(4, sep.count));
+    def.gap = Math.min(50, Math.max(0, sep.gap * TWIP_MM));
+    def.separator = sep.separator;
+    def.balance = false;
+    sep.columns = def;
+  }
+  return sep;
+}
+
+// The page setup of a section.
+function pageOf(sep) {
+  const page = defaultPage();
+  const mm = (v) => Math.round(v * TWIP_MM * 10) / 10;
+  let w = mm(sep.width);
+  let h = mm(sep.height);
+  if (w < 20 || h < 20 || w > 2000 || h > 2000) return page;
+  page.orientation = sep.landscape || w > h ? 'landscape' : 'portrait';
+  const [a, b] = w < h ? [w, h] : [h, w];
+  const known = Object.entries(PAPER_SIZES).find(([, [pw, ph]]) => Math.abs(pw - a) < 1.5 && Math.abs(ph - b) < 1.5);
+  page.size = known ? known[0] : 'Custom';
+  page.width = known ? known[1][0] : a;
+  page.height = known ? known[1][1] : b;
+  if (page.orientation === 'landscape' && !known) [page.width, page.height] = [b, a];
+  const m = (v) => Math.min(200, mm(v));
+  page.margins = { left: m(sep.left), top: m(sep.top), right: m(sep.right), bottom: m(sep.bottom) };
+  return page;
+}
+
+// Calls fn(type, instance, bodyOffset, bodyLength) for the OfficeArt records from start to end;
+// into containers when fn returns true.
+function walkRecords(d, start, end, fn, depth = 0) {
+  let pos = start;
+  let guard = 0;
+  while (pos + 8 <= end && guard++ < 100000) {
+    const verInst = u16(d, pos);
+    const type = u16(d, pos + 2);
+    const len = u32(d, pos + 4);
+    if (type < 0xf000 || pos + 8 + len > end) break;
+    const into = fn(type, verInst >> 4, pos + 8, len);
+    if (into && (verInst & 0x0f) === 0x0f && depth < 16) walkRecords(d, pos + 8, pos + 8 + len, fn, depth + 1);
+    pos += 8 + len;
+  }
+}
+
+// The value of a simple property in an OfficeArtFOPT (count = record instance).
+function optionValue(d, count, o, l, id) {
+  for (let i = 0; i < count && (i + 1) * 6 <= l; i++) {
+    if ((u16(d, o + i * 6) & 0x3fff) === id) return u32(d, o + i * 6 + 2);
+  }
+  return null;
+}
+
+// A bitmap blip record at "o": {type, bytes}, or null for metafiles and unknown records.
+function blipOf(d, o, end) {
+  if (o + 8 > end) return null;
+  const inst = u16(d, o) >> 4;
+  const type = u16(d, o + 2);
+  const len = Math.min(u32(d, o + 4), end - o - 8);
+  const body = o + 8;
+  const kinds = { 0xf01d: 'image/jpeg', 0xf02a: 'image/jpeg', 0xf01e: 'image/png', 0xf01f: 'image/bmp', 0xf029: 'image/tiff' };
+  const mime = kinds[type];
+  if (!mime) return null;
+  const header = (inst & 1 ? 32 : 16) + 1;
+  if (len <= header) return null;
+  let bytes = d.slice(body + header, body + len);
+  if (type === 0xf01f) bytes = bmpOf(bytes);
+  return bytes ? { mime, bytes } : null;
+}
+
+// A BMP file from a device-independent bitmap.
+function bmpOf(dib) {
+  if (dib.length < 40) return null;
+  const size = u32(dib, 0);
+  const bits = u16(dib, 14);
+  const compression = u32(dib, 16);
+  const used = u32(dib, 32);
+  const palette = (used || (bits <= 8 ? 1 << bits : 0)) * 4 + (compression === 3 && size === 40 ? 12 : 0);
+  const out = new Uint8Array(dib.length + 14);
+  const v = new DataView(out.buffer);
+  out[0] = 0x42;
+  out[1] = 0x4d;
+  v.setUint32(2, out.length, true);
+  v.setUint32(10, 14 + size + palette, true);
+  out.set(dib, 14);
+  return out;
+}
+
+function pictureElement(blip, w, h) {
+  if (!blip || blip.mime === 'image/tiff') return null;
+  let s = '';
+  for (let i = 0; i < blip.bytes.length; i += 0x8000) s += String.fromCharCode(...blip.bytes.subarray(i, i + 0x8000));
+  const img = document.createElement('img');
+  img.setAttribute('src', `data:${blip.mime};base64,${btoa(s)}`);
+  if (w > 0 && w < 20000) img.setAttribute('width', String(w));
+  if (h > 0 && h < 20000) img.setAttribute('height', String(h));
+  return img;
 }
 
 // Reads a .doc file. Returns {html, page, hf, styles, noteFormats, extras}.
