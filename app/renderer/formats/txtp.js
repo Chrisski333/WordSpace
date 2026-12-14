@@ -13,12 +13,13 @@
 //       <header kind="primary|first|even"><p>...</p></header> <footer kind>...</footer>
 //     </headerfooter>
 //     <notes footnoteFormat endnoteFormat><footnote id><p>...</p></footnote><endnote id>...</endnote></notes>
-//     <comments>, <library>, <media>   (kept unchanged when the file is saved again)
+//     <comments>, <library>, <media>
 //   </wordspace>
 //
 // Lengths of paragraphs are CSS pixels (96 per inch), font sizes points, page sizes millimetres.
 
 import { libraryFromElement, libraryToXml } from '../bibliography.js';
+import { MediaStore } from '../media.js';
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
 import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
@@ -90,10 +91,7 @@ export function parseTxtp(text) {
         }));
         break;
       case 'library': result.library = libraryFromElement(child); break;
-      case 'media':
-        // Not edited by this version: written back unchanged.
-        result.extras.push(new XMLSerializer().serializeToString(child));
-        break;
+      case 'media': result.media = MediaStore.fromElement(child); break;
       default: break;
     }
   }
@@ -530,7 +528,10 @@ export async function writeTxtp(doc, rootName, appVersion) {
   // the library and media belong before the body, the others after it
   if (doc.library && (!doc.library.isEmpty || doc.library.style !== 'author-year')) w.raw(libraryToXml(doc.library));
   else for (const extra of doc.extras || []) if (/^<library\b/.test(extra)) w.raw(extra);
-  for (const extra of doc.extras || []) if (/^<media\b/.test(extra)) w.raw(extra);
+  if (doc.media && !doc.media.isEmpty) {
+    const ids = new Set([...String(doc.html).matchAll(/data-media="(\d+)"/g)].map((m) => Number(m[1])));
+    if (ids.size) w.raw(doc.media.toXml(ids));
+  }
   const holder = document.createElement('div');
   holder.append(sanitizeFragment(doc.html));
   // The notes are numbered in the order of the text; the marks refer to them by number.

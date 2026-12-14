@@ -16,6 +16,7 @@ import { Comments, CommentsPane, markSelection } from './comments.js';
 import { GrammarChecker } from './grammar.js';
 import { Library, makeCite, markCitations, parseCite, updateDocument as updateCitations } from './bibliography.js';
 import { citationDialog, libraryDialog } from './bibliography-ui.js';
+import { AUDIO_EXTENSIONS, MAX_MEDIA_SIZE, MediaPlayer, MediaStore, VIDEO_EXTENSIONS, isVideoFile, posterOf } from './media.js';
 import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
@@ -59,7 +60,7 @@ const comments = new Comments();
 let styleElement;
 let fonts = COMMON_FONTS;
 const doc = {
-  path: null, name: '', format: 'wsd', styles: new StyleSet(), extras: [], lineEnding: null, kind: 'rich', language: null,
+  path: null, name: '', format: 'wsd', styles: new StyleSet(), extras: [], library: new Library(), media: new MediaStore(), lineEnding: null, kind: 'rich', language: null,
   codeModified: false,
 };
 
@@ -291,6 +292,10 @@ function buildCommands() {
     table: cmd(t('Insert table...'), 'table', () => insertTable()),
     image: cmd(t('Insert image...'), 'image', () => insertImage()),
     shape: cmd(t('Shape...'), 'shape', () => insertShape()),
+    media: cmd(t('Audio or video...'), 'media', () => insertMedia(), { tip: t('Insert audio or video') }),
+    playMedia: cmd(t('Play'), 'play', () => playMedia(editor.currentImage()), {
+      enabled: () => !!doc.media.get(editor.currentImage()?.dataset.media),
+    }),
     link: cmd(t('Link...'), 'web', () => insertLink(), { shortcut: 'Mod+K' }),
     header: cmd(t('Header'), 'header', () => editHeaderFooter('header')),
     footer: cmd(t('Footer'), 'footer', () => editHeaderFooter('footer')),
@@ -449,7 +454,7 @@ function buildRibbon() {
   ribbon.addTab('insert', t('Insert'), [
     { label: t('Pages'), items: ['pageBreak'] },
     { label: t('Tables'), items: ['table'] },
-    { label: t('Illustrations'), items: ['image', 'shape'] },
+    { label: t('Illustrations'), items: ['image', 'shape', 'media'] },
     { label: t('Links'), items: ['link'] },
     { label: t('Header and footer'), items: ['header', 'footer', 'pageNumber', { small: ['hfOptions'] }] },
   ]);
@@ -519,6 +524,7 @@ function buildRibbon() {
         label, icon: iconName, checked: (editor.currentImage()?.dataset.wrap || 'inline') === mode, run: () => setImageWrap(mode),
       })), icon: 'wrap', label: t('Wrap text') },
       { small: ['rotateLeft', 'rotateRight'] }, { small: ['flipH', 'flipV'] }] },
+    { label: t('Media'), items: ['playMedia'] },
     { label: t('Picture size'), items: ['crop', 'imageSize'] },
   ], { contextual: true });
 
@@ -836,6 +842,14 @@ function connectEvents() {
     grammar.schedule(100);
   });
   editor.root.addEventListener('contextmenu', (event) => grammarMenu(event));
+  // A double click on the picture of an audio or video file plays it.
+  editor.root.addEventListener('dblclick', (event) => {
+    const img = event.target.closest?.('img[data-media]');
+    if (!img || !doc.media.get(img.dataset.media)) return;
+    event.preventDefault();
+    playMedia(img);
+  });
+  view.scroller.addEventListener('scroll', () => mediaPlayer.close());
   // A double click on a citation edits it.
   editor.root.addEventListener('dblclick', (event) => {
     const cite = event.target.closest?.('span[data-cite]');
@@ -1056,6 +1070,39 @@ async function insertImage() {
   const type = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', bmp: 'bmp', webp: 'webp', svg: 'svg+xml' }[ext] || 'png';
   const blob = new Blob([file.data], { type: `image/${type}` });
   editor.insertImageFile(new File([blob], file.name, { type: blob.type }));
+}
+
+// ---------------------------------------------------------------------------
+// Audio and video
+// ---------------------------------------------------------------------------
+
+const mediaPlayer = new MediaPlayer();
+
+async function insertMedia() {
+  const all = [...AUDIO_EXTENSIONS, ...VIDEO_EXTENSIONS];
+  let file;
+  try {
+    file = await ws.pickFile([{ name: plain(t('Audio and video (%1);;All files (*)', '')).split(' (')[0], extensions: all }]);
+  } catch {
+    message(t('Insert audio or video'), t('The file is too large.'));
+    return;
+  }
+  if (!file) return;
+  if (file.data.length > MAX_MEDIA_SIZE) {
+    message(t('Insert audio or video'), t('The file is too large.'));
+    return;
+  }
+  const item = { name: file.name, video: isVideoFile(file.name), data: file.data };
+  const poster = await posterOf(item);
+  const id = doc.media.add(item);
+  // Shown at three quarters of its size in pixels (like a picture of 96 dpi in points).
+  const scale = Math.min(0.75, 420 / poster.width);
+  editor.insertImage(poster.src, poster.width * scale, poster.height * scale, { media: String(id) });
+}
+
+function playMedia(img) {
+  const item = img && doc.media.get(img.dataset.media);
+  if (item) mediaPlayer.open(img, item);
 }
 
 async function insertShape() {
@@ -1775,6 +1822,8 @@ function newDocument() {
   doc.styles = new StyleSet();
   doc.extras = [];
   doc.library = new Library();
+  doc.media = new MediaStore();
+  mediaPlayer.close();
   comments.clear();
   doc.lineEnding = null;
   view.page = defaultPage();
@@ -1832,7 +1881,7 @@ function extensionOf(p) {
 function documentState() {
   return {
     html: editor.html(), page: view.page, hf: view.hf, noteFormats: view.noteFormats, styles: doc.styles, extras: doc.extras,
-    comments: comments.used(editor.root), library: doc.library,
+    comments: comments.used(editor.root), library: doc.library, media: doc.media,
     lang: (settings.spellLanguages || [])[0] || language(),
   };
 }
@@ -1934,6 +1983,7 @@ async function loadFile(file) {
     doc.styles = parsed.styles || new StyleSet();
     doc.extras = parsed.extras || [];
     doc.library = parsed.library || new Library();
+    doc.media = parsed.media || new MediaStore();
     doc.settingsModified = false;
     view.page = parsed.page || defaultPage();
     view.hf = parsed.hf || defaultHeaderFooter();
@@ -2053,7 +2103,7 @@ async function save(askForPath) {
       const title = doc.name.replace(/\.[^.]+$/, '');
       const writer = { docx: writeDocx, odt: writeOdt, rtf: writeRtf }[format];
       // These formats keep headers, footers and comments; the citations stay as text.
-      if (!state.library.isEmpty && !await warnLostFeatures(format.toUpperCase(),
+      if ((!state.library.isEmpty || /data-media="/.test(state.html)) && !await warnLostFeatures(format.toUpperCase(),
         { ...state, hf: defaultHeaderFooter(), comments: [] })) return false;
       data = await writer({ ...state, title });
     } else if (format === 'epub') {
@@ -2091,6 +2141,7 @@ async function warnLostFeatures(formatName, state) {
   if (['header', 'footer'].some((p) => hf[p].primary || hf[p].first || hf[p].even)) lost.push(t('headers and footers'));
   if (state.comments.length) lost.push(t('comments'));
   if (state.library && !state.library.isEmpty) lost.push(t('the sources of the citations'));
+  if (/data-media="/.test(state.html)) lost.push(t('audio and video (only their pictures are kept)'));
   if (!lost.length) return true;
   return confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', formatName, lost.join(', ')));
 }

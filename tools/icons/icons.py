@@ -248,3 +248,4 @@ I['dictate'] = ('<rect x="7.5" y="2.5" width="5" height="9" rx="2.5" fill="{bg}"
 I['pagebreak'] = ('<path d="M5 2.5h10v5H5z" fill="{bg}" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round"/>'
                   '<path d="M5 12.5h10v5H5z" fill="{bg}" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round"/>'
                   '<path d="M2.5 10h15" stroke="{ac}" stroke-width="1.3" stroke-dasharray="1.6 1.2"/>')
+I['play'] = '<circle cx="10" cy="10" r="7.5" fill="{bg}" stroke="{fg}" stroke-width="1.3"/><path d="M8.2 6.6v6.8l5.4-3.4z" fill="{ac}" stroke="{ac}" stroke-width="1" stroke-linejoin="round"/>'

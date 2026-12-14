@@ -470,10 +470,12 @@ export class Editor extends EventTarget {
     this.insertBlock(hr);
   }
 
-  insertImage(src, width, height) {
+  // data: data attributes of the picture (e.g. {media: '3'}).
+  insertImage(src, width, height, data = {}) {
     this.edit(() => {
       const img = document.createElement('img');
       img.src = src;
+      Object.assign(img.dataset, data);
       if (width) img.width = Math.round(width);
       if (height) img.height = Math.round(height);
       const r = this.range() || this.lastRange;
