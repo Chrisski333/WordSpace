@@ -44,7 +44,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Kopf- und Fußzeilen (für alle Seiten, erste Seite, gerade Seiten), direkt auf der Seite bearbeitbar (Doppelklick in den Rand); Seitenzahlen `{PAGE}`/`{PAGES}` in den Formaten 1, I, i, a, A mit Startnummer | umgesetzt |
 | Zoom 10–500 % (Regler, −/+, Strg+Mausrad, Seitenbreite) | umgesetzt |
 | Ansichten: Lesen, Seitenlayout (Druck), Weblayout, Gliederung (Überschriften als Baum, Klick springt zur Stelle) | umgesetzt |
-| Zeichenformat: Schriftart (Liste der installierten Schriften), Größe, fett, kursiv, unterstrichen, durchgestrichen, hoch-/tiefgestellt, Kapitälchen, Unterschneidung, Zeichenabstand, Schrift- und Markierungsfarbe; Schriftart-Dialog | umgesetzt |
+| Zeichenformat: Schriftart (Liste der installierten Schriften), Größe, fett, kursiv, unterstrichen, durchgestrichen, hoch-/tiefgestellt, Kapitälchen, Unterschneidung, Zeichenabstand, Schrift- und Markierungsfarbe; Schriftart-Dialog (Strg+D) mit Unterstreichungsart und -farbe, überstrichen, Groß-/Kleinschreibung, Skalierung und OpenType-Funktionen: Ligaturen, Ziffernformen und -abstand, Stilsätze 1–20, kontextbezogene Alternativen, Brüche, Ordinalzeichen, Null mit Schrägstrich, Zierbuchstaben, Formen für Großbuchstaben (gespeichert in `.wsd`/`.txtp` und DOCX) | umgesetzt |
 | Absatzformat: Ausrichtung, Zeilenabstand, Abstand vor/nach, Einzüge | umgesetzt |
 | Listen: Aufzählung, Nummerierung, mehrstufige Listen (1. / 1.1. / 1.1.1., 1. / a. / i., I. / A. / 1. und Aufzählungszeichen), Ebene mit Tab/Umschalt+Tab, automatische Listen beim Tippen („1. “, „- “) | umgesetzt |
 | Formatvorlagen: *Standard*, *Überschrift 1–6* und eigene Vorlagen; erstellen, ändern, löschen | umgesetzt |
@@ -74,7 +74,7 @@ Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 - DOCX/ODT: Änderungsverfolgung, Textfelder, Textspalten; bei DOCX schwebende Bilder beim Speichern
 - Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
-- Codeansicht, Textspalten, OpenType-Funktionen der Typografie
+- Codeansicht, Textspalten
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)
 - Grammatikregeln, Diktieren
 - Signierte Installationspakete

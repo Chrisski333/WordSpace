@@ -7,6 +7,7 @@
 // as PNG in word/media. Footnotes, endnotes, headers and footers (with PAGE and NUMPAGES fields),
 // the page setup and the paragraph styles are written as well.
 
+import { cssToFeatures, ligatureChoice } from '../typography.js';
 import { ZipWriter } from './zip.js';
 import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { pageSizeMm } from '../pages.js';
@@ -17,7 +18,9 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
   'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
   'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
-  'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" ' +
+  'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" ' +
+  'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14"';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const MM_TWIPS = 1440 / 25.4;
 const PX_TWIPS = 15;
@@ -243,7 +246,6 @@ class DocxWriter {
       all.push(c, ...c.replies);
     }
     if (!all.length) return null;
-    const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
     const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 9).toUpperCase();
     const comments = all.map((c) => {
       const lines = String(c.text || '').split('\n');
@@ -255,7 +257,7 @@ class DocxWriter {
     }).join('');
     const ext = all.map((c) => `<w15:commentEx w15:paraId="${c.paraId}"${c.parentPara ? ` w15:paraIdParent="${c.parentPara}"` : ''} w15:done="${c.done ? 1 : 0}"/>`).join('');
     return {
-      comments: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:comments ${NS} ${W14}>${comments}</w:comments>`,
+      comments: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:comments ${NS}>${comments}</w:comments>`,
       extended: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">' +
         `${ext}</w15:commentsEx>`,
     };
@@ -645,7 +647,25 @@ export function mergeFormat(format, element) {
   if (s.letterSpacing) f.spacing = points(s.letterSpacing);
   if (s.textTransform === 'uppercase') f.caps = true;
   if (s.fontVariant === 'small-caps' || s.fontVariantCaps === 'small-caps') f.smallCaps = true;
+  if (s.fontFeatureSettings) f.features = cssToFeatures(s.fontFeatureSettings);
   return f;
+}
+
+// OpenType features as Word 2010 settings (ligatures, number forms and spacing, stylistic set).
+function featureProps(map) {
+  if (!map || !map.size) return '';
+  let p = '';
+  const lig = ligatureChoice(map);
+  const word = { none: 'none', standard: 'standard', contextual: 'standardContextual', all: 'all' }[lig];
+  if (word) p += `<w14:ligatures w14:val="${word}"/>`;
+  if (map.get('onum') === 1) p += '<w14:numForm w14:val="oldStyle"/>';
+  else if (map.get('lnum') === 1) p += '<w14:numForm w14:val="lining"/>';
+  if (map.get('tnum') === 1) p += '<w14:numSpacing w14:val="tabular"/>';
+  else if (map.get('pnum') === 1) p += '<w14:numSpacing w14:val="proportional"/>';
+  const sets = [...map].filter(([k, v]) => /^ss\d\d$/.test(k) && v === 1).map(([k]) => Number(k.slice(2))).filter((n) => n >= 1 && n <= 20);
+  if (sets.length) p += `<w14:stylisticSets>${sets.map((n) => `<w14:styleSet w14:id="${n}"/>`).join('')}</w14:stylisticSets>`;
+  if (map.get('calt') === 1) p += '<w14:cntxtAlts/>';
+  return p;
 }
 
 function runProps(f) {
@@ -666,6 +686,7 @@ function runProps(f) {
   if (f.underline) p += `<w:u w:val="${f.underline}"/>`;
   if (f.background) p += `<w:shd w:val="clear" w:color="auto" w:fill="${f.background.slice(1)}"/>`;
   if (f.vertAlign) p += `<w:vertAlign w:val="${f.vertAlign}"/>`;
+  p += featureProps(f.features);
   return p ? `<w:rPr>${p}</w:rPr>` : '';
 }
 

@@ -23,6 +23,7 @@ import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
 import { NOTE_FORMATS, defaultNoteFormats, kindOf } from '../notes.js';
 import { t } from '../i18n.js';
+import { cssToFeatures, featuresToCss, joinFeatures, parseFeatures } from '../typography.js';
 
 export const FORMAT_VERSION = 1;
 const MAX_DEPTH = 20;
@@ -304,6 +305,8 @@ function run(node) {
     if (!size) s.fontSize = 'smaller';
   }
   if (node.getAttribute('kerning') === '0') s.fontKerning = 'none';
+  const features = featuresToCss(parseFeatures(node.getAttribute('features')));
+  if (features) s.fontFeatureSettings = features;
   const spacing = num(node, 'spacing', 100, 1, 1000);
   if (spacing !== 100) s.letterSpacing = `${Math.round(spacing - 100) / 100}em`;
   const outline = color(node.getAttribute('outline'));
@@ -745,6 +748,7 @@ function mergeFormat(format, el) {
   if (s.verticalAlign === 'super' || s.verticalAlign === 'sub') f.valign = s.verticalAlign;
   else if (s.verticalAlign && s.verticalAlign.endsWith('em')) f.baseline = Math.round(parseFloat(s.verticalAlign) * 100);
   if (s.fontKerning === 'none') f.kerning = '0';
+  if (s.fontFeatureSettings) f.features = joinFeatures(cssToFeatures(s.fontFeatureSettings)) || undefined;
   if (s.letterSpacing && s.letterSpacing.endsWith('em')) f.spacing = Math.round(100 + parseFloat(s.letterSpacing) * 100);
   if (s.webkitTextStroke) f.outline = cssColorToHex(s.webkitTextStroke.replace(/^[\d.]+px\s*/, ''));
   if (s.fontStretch && s.fontStretch.endsWith('%')) f.stretch = parseFloat(s.fontStretch);
@@ -759,7 +763,7 @@ function runAttributes(f) {
     href: f.href, cite: f.cite, lang: f.lang, smallCaps: f.smallCaps ? 1 : undefined, valign: f.valign,
     kerning: f.kerning, spacing: f.spacing, caps: f.caps, ulStyle: f.ulStyle, ulColor: f.ulColor,
     overline: f.overline ? 1 : undefined, outline: f.outline, stretch: f.stretch, wordSpacing: f.wordSpacing,
-    baseline: f.baseline,
+    baseline: f.baseline, features: f.features,
   };
 }
 

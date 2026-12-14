@@ -889,6 +889,7 @@ async function openFontDialog() {
     position: cs.verticalAlign === 'super' || cs.verticalAlign === 'sub' ? cs.verticalAlign : 'baseline',
     spacing: Math.round((parseFloat(cs.letterSpacing) || 0) / parseFloat(cs.fontSize) * 100),
     scale: parseFloat(cs.fontStretch) || 100, kerning: cs.fontKerning !== 'none',
+    features: cs.fontFeatureSettings || '',
   };
   const r = await fontDialog(current, fonts);
   if (!r) return;
@@ -903,6 +904,7 @@ async function openFontDialog() {
     'text-transform': ['uppercase', 'lowercase', 'capitalize'].includes(r.caps) ? r.caps : 'none',
     'vertical-align': r.position, 'letter-spacing': r.spacing ? `${r.spacing / 100}em` : 'normal',
     'font-stretch': `${r.scale}%`, 'font-kerning': r.kerning ? 'auto' : 'none',
+    'font-feature-settings': r.features || 'normal',
   };
   for (const [p, v] of Object.entries(props)) {
     if (v !== '' && v !== current[p]) editor.setInlineStyle(p, v);

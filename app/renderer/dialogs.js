@@ -7,6 +7,7 @@
 import { dialog, el, okCancel } from './ui.js';
 import { LANGUAGES, t } from './i18n.js';
 import { PAPER_SIZES } from './pages.js';
+import { cssToFeatures, dialogValues, featuresFromDialog, featuresToCss } from './typography.js';
 
 function field(label, input) {
   return el('label', { class: 'field' }, el('span', null, label), input);
@@ -191,7 +192,25 @@ export async function fontDialog(current, fonts) {
   const spacing = numberInput(current.spacing ?? 0, -50, 200, 1);
   const scale = numberInput(current.scale ?? 100, 25, 400, 1);
   const kerning = checkbox(t('Kerning'), current.kerning !== false);
-  const preview = el('div', { class: 'font-preview' }, 'AaBbYyZz 123 – WordSpace');
+  // OpenType features
+  const ot = dialogValues(cssToFeatures(current.features));
+  const ligatures = select([['default', t('As the font sets them')], ['none', t('None')], ['standard', t('Standard')],
+    ['contextual', t('Standard and contextual')], ['all', t('All')]], ot.ligatures);
+  const numForm = select([['default', t('Default')], ['lining', t('Lining')], ['oldstyle', t('Old-style')]], ot.numForm);
+  const numSpacing = select([['default', t('Default')], ['proportional', t('Proportional')], ['tabular', t('Tabular')]], ot.numSpacing);
+  const styleSet = select([['0', t('Default')], ...Array.from({ length: 20 }, (_, i) => [String(i + 1), String(i + 1)])], String(ot.set));
+  const calt = checkbox(t('Contextual alternates'), ot.calt);
+  const frac = checkbox(t('Fractions'), ot.frac);
+  const ordn = checkbox(t('Ordinals'), ot.ordn);
+  const zero = checkbox(t('Slashed zero'), ot.zero);
+  const swsh = checkbox(t('Swashes'), ot.swsh);
+  const caseForms = checkbox(t('Case-sensitive forms'), ot.case);
+  const features = () => featuresToCss(featuresFromDialog({
+    ligatures: ligatures.value, numForm: numForm.value, numSpacing: numSpacing.value, set: Number(styleSet.value),
+    calt: calt.input.checked, frac: frac.input.checked, ordn: ordn.input.checked, zero: zero.input.checked,
+    swsh: swsh.input.checked, case: caseForms.input.checked,
+  }));
+  const preview = el('div', { class: 'font-preview' }, 'AaBbYyZz 0123 1/2 fi ffl 1st – WordSpace');
   const update = () => {
     const s = preview.style;
     s.fontFamily = family.value ? `"${family.value}"` : '';
@@ -211,6 +230,7 @@ export async function fontDialog(current, fonts) {
     s.letterSpacing = `${(Number(spacing.value) || 0) / 100}em`;
     s.fontStretch = `${Number(scale.value) || 100}%`;
     s.fontKerning = kerning.input.checked ? 'auto' : 'none';
+    s.fontFeatureSettings = features() || 'normal';
   };
   const content = el('div', null,
     el('div', { class: 'form-grid' },
@@ -221,6 +241,12 @@ export async function fontDialog(current, fonts) {
       el('div', { class: 'form-row' }, strike.node, overline.node, kerning.node),
       field(t('Capitalization:'), caps), field(t('Position:'), position),
       field(t('Spacing:') + ' (%)', spacing), field(t('Scale:') + ' (%)', scale)),
+    el('div', { class: 'form-section' }, 'OpenType'),
+    el('div', { class: 'form-grid' },
+      field(t('Ligatures:'), ligatures), field(t('Stylistic set:'), styleSet),
+      field(t('Number forms:'), numForm), field(t('Number spacing:'), numSpacing),
+      el('div', { class: 'form-row' }, calt.node, frac.node, ordn.node),
+      el('div', { class: 'form-row' }, zero.node, swsh.node, caseForms.node)),
     el('div', { class: 'form-section' }, t('Preview')), preview);
   content.addEventListener('input', update);
   content.addEventListener('change', update);
@@ -231,6 +257,7 @@ export async function fontDialog(current, fonts) {
     underline: underlineStyle.value, underlineColor: underlineColor.value, color: color.value,
     strike: strike.input.checked, overline: overline.input.checked, caps: caps.value, position: position.value,
     spacing: readNumber(spacing, -50, 200, 0), scale: readNumber(scale, 25, 400, 100), kerning: kerning.input.checked,
+    features: features(),
   };
 }
 

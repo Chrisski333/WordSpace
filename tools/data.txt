@@ -691,3 +691,6 @@ No comments|Keine Kommentare|Aucun commentaire|Nessun commento|Geen opmerkingen|
 Place the cursor in the text first.|Setzen Sie zuerst den Cursor in den Text.|Placez d'abord le curseur dans le texte.|Posiziona prima il cursore nel testo.|Plaats eerst de cursor in de tekst.|Coloque primeiro o cursor no texto.|Coloque primero el cursor en el texto.
 Reopen|Wieder öffnen|Rouvrir|Riapri|Heropenen|Reabrir|Reabrir
 Unknown author|Unbekannter Autor|Auteur inconnu|Autore sconosciuto|Onbekende auteur|Autor desconhecido|Autor desconocido
+All|Alle|Toutes|Tutte|Alle|Todas|Todas
+As the font sets them|Wie in der Schriftart|Selon la police|Come nel carattere|Zoals in het lettertype|Como no tipo de letra|Como en la fuente
+Standard|Standard|Standard|Standard|Standaard|Padrão|Estándar

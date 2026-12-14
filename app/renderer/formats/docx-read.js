@@ -10,6 +10,7 @@
 // The file is never trusted: the nesting depth, the number of elements and the size of the
 // pictures are limited, links are checked by the sanitizer, and nothing is loaded from outside.
 
+import { featuresToCss } from '../typography.js';
 import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
 import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
@@ -148,6 +149,31 @@ function runProps(rPr) {
   if (vanish !== undefined) p.hidden = vanish;
   const rStyle = val(rPr, 'rStyle');
   if (rStyle) p.rStyle = rStyle;
+  // OpenType features (Word 2010)
+  const features = new Map();
+  const lig = val(rPr, 'ligatures');
+  if (lig) {
+    const l = lig.toLowerCase();
+    if (l === 'none') features.set('liga', 0).set('clig', 0);
+    else {
+      if (l.includes('standard') || l === 'all') features.set('liga', 1);
+      features.set('clig', l.includes('contextual') || l === 'all' ? 1 : 0);
+      if (l.includes('historical') || l === 'all') features.set('hlig', 1);
+      if (l.includes('discretional') || l === 'all') features.set('dlig', 1);
+    }
+  }
+  const numForm = val(rPr, 'numForm');
+  if (numForm === 'oldStyle') features.set('onum', 1);
+  else if (numForm === 'lining') features.set('lnum', 1);
+  const numSpacing = val(rPr, 'numSpacing');
+  if (numSpacing === 'tabular') features.set('tnum', 1);
+  else if (numSpacing === 'proportional') features.set('pnum', 1);
+  for (const set of children(child(rPr, 'stylisticSets'), 'styleSet')) {
+    const n = num(attr(set, 'id'));
+    if (n >= 1 && n <= 20) features.set(`ss${String(n).padStart(2, '0')}`, 1);
+  }
+  if (child(rPr, 'cntxtAlts')) features.set('calt', 1);
+  if (features.size) p.features = featuresToCss(features);
   return p;
 }
 
@@ -1071,6 +1097,7 @@ function styledSpan(p, base, reader) {
   if (p.caps) s.textTransform = 'uppercase';
   if (p.smallCaps) s.fontVariant = 'small-caps';
   if (p.spacing) s.letterSpacing = `${p.spacing}pt`;
+  if (differs('features')) s.fontFeatureSettings = p.features;
   return span.getAttribute('style') ? span : null;
 }
 
