@@ -696,3 +696,5 @@ As the font sets them|Wie in der Schriftart|Selon la police|Come nel carattere|Z
 Standard|Standard|Standard|Standard|Standaard|Padrão|Estándar
 Line %1, column %2|Zeile %1, Spalte %2|Ligne %1, colonne %2|Riga %1, colonna %2|Regel %1, kolom %2|Linha %1, coluna %2|Línea %1, columna %2
 Source code|Quellcode|Code source|Codice sorgente|Broncode|Código-fonte|Código fuente
+Ignore|Ignorieren|Ignorer|Ignora|Negeren|Ignorar|Ignorar
+One space|Ein Leerzeichen|Une espace|Uno spazio|Eén spatie|Um espaço|Un espacio

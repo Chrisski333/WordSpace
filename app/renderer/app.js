@@ -13,6 +13,7 @@ import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './s
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
 import { Comments, CommentsPane, markSelection } from './comments.js';
+import { GrammarChecker } from './grammar.js';
 import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
@@ -50,6 +51,7 @@ let view;
 let ribbon;
 let commands;
 let commentsPane;
+let grammar;
 let codeView;
 const comments = new Comments();
 let styleElement;
@@ -90,6 +92,10 @@ async function main() {
   codeView.addEventListener('selection', () => updatePageLabel());
   commentsPane = new CommentsPane(document.getElementById('comments-pane'), view.scroller, editor, comments, {
     author: commentAuthor, modified: () => markModified(true), locale: () => language(),
+  });
+  grammar = new GrammarChecker(editor.root, {
+    enabled: () => editor.root.spellcheck && settings.grammar !== false && doc.kind !== 'code',
+    language: (block) => block.closest('[lang]')?.getAttribute('lang') || (settings.spellLanguages || [])[0] || language(),
   });
   styleElement = el('style', { id: 'document-styles' });
   document.head.append(styleElement);
@@ -739,6 +745,7 @@ function setKind(kind) {
   if (code) {
     document.getElementById('outline-pane').hidden = true;
     commentsPane.show(false);
+    grammar.clear();
     hideFind();
     ribbon.select('view');
   } else {
@@ -815,7 +822,10 @@ function connectEvents() {
     updateStatus();
     if (view.mode === 'outline') scheduleOutline();
     scheduleComments();
+    grammar.schedule();
   });
+  editor.addEventListener('content', () => grammar.schedule(100));
+  editor.root.addEventListener('contextmenu', (event) => grammarMenu(event));
   editor.addEventListener('selection', () => {
     syncRibbon();
     updatePageLabel();
@@ -1314,7 +1324,30 @@ function toggleSpelling() {
   editor.focus();
   settings.spellcheck = editor.root.spellcheck;
   ws.setSettings({ spellcheck: settings.spellcheck });
+  grammar.check();
   ribbon.update();
+}
+
+// The context menu of a grammar issue: the message, the correction and "Ignore". It replaces
+// the usual menu (the spelling suggestions are not needed for these marks).
+function grammarMenu(event) {
+  const issue = grammar.issueAtPoint(event.clientX, event.clientY);
+  if (!issue) return;
+  event.preventDefault();
+  const anchor = { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY, 0, 0) };
+  const items = [{ element: el('div', { class: 'popup-note' }, t(issue.message)) }, { separator: true }];
+  for (const r of issue.replacements) {
+    items.push({
+      label: r === '' ? t('Remove') : r === ' ' ? t('One space') : r,
+      run: () => {
+        if (!issue.range.toString() && r === '') return;
+        editor.edit(() => replaceRange(issue.range, r));
+        grammar.check();
+      },
+    });
+  }
+  items.push({ label: t('Ignore'), run: () => grammar.ignore(issue) });
+  popupMenu(anchor, items);
 }
 
 function commentAuthor() {
