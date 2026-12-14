@@ -12,6 +12,7 @@ import { Ribbon, matchesShortcut } from './ribbon.js';
 import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
+import { Comments, CommentsPane, markSelection } from './comments.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
 import { writeDocx } from './formats/docx-write.js';
@@ -47,6 +48,8 @@ let editor;
 let view;
 let ribbon;
 let commands;
+let commentsPane;
+const comments = new Comments();
 let styleElement;
 let fonts = COMMON_FONTS;
 const doc = {
@@ -73,6 +76,9 @@ async function main() {
   editor.autoList = settings.autoList !== false;
   editorRoot.spellcheck = settings.spellcheck !== false;
   view = new PageView(document.getElementById('scroller'), editor);
+  commentsPane = new CommentsPane(document.getElementById('comments-pane'), view.scroller, editor, comments, {
+    author: commentAuthor, modified: () => markModified(true), locale: () => language(),
+  });
   styleElement = el('style', { id: 'document-styles' });
   document.head.append(styleElement);
   applyStyles();
@@ -319,6 +325,17 @@ function buildCommands() {
       tip: t('Marks spelling (red) and grammar (blue) issues while you type'), checked: () => editor.root.spellcheck,
     }),
     wordCount: cmd(t('Word count'), 'properties', () => wordCount()),
+    newComment: cmd(t('New comment'), 'comment', () => newComment(), {
+      tip: t('Adds a comment to the selected text'), shortcut: 'Mod+Alt+M',
+    }),
+    deleteComment: cmd(t('Delete comment'), 'commentdelete', () => {
+      if (commentsPane.active) commentsPane.delete(commentsPane.active);
+    }, { enabled: () => !!commentsPane.active }),
+    prevComment: cmd(t('Previous comment'), 'commentprev', () => stepComment(-1)),
+    nextComment: cmd(t('Next comment'), 'commentnext', () => stepComment(1)),
+    showComments: cmd(t('Show comments'), 'comments', () => showComments(!commentsPane.visible), {
+      checked: () => commentsPane.visible,
+    }),
   };
 }
 
@@ -440,6 +457,7 @@ function buildRibbon() {
 
   ribbon.addTab('review', t('Review'), [
     { label: t('Proofing'), items: ['spelling', 'wordCount'] },
+    { label: t('Comments'), items: ['newComment', { small: ['deleteComment', 'prevComment', 'nextComment'] }, 'showComments'] },
     { label: t('Speech'), items: ['readAloud'] },
   ]);
 
@@ -738,6 +756,7 @@ function connectEvents() {
     markModified();
     updateStatus();
     if (view.mode === 'outline') scheduleOutline();
+    scheduleComments();
   });
   editor.addEventListener('selection', () => {
     syncRibbon();
@@ -746,7 +765,10 @@ function connectEvents() {
   editor.addEventListener('history', () => ribbon.update());
   editor.addEventListener('autolist', () => toast(t('List created automatically. Ctrl+Z keeps the typed text.')));
   editor.addEventListener('table-command', (e) => commands[e.detail]?.run());
-  view.addEventListener('layout', () => updatePageLabel());
+  view.addEventListener('layout', () => {
+    updatePageLabel();
+    if (commentsPane.visible && !commentsPane.host.contains(document.activeElement)) commentsPane.render();
+  });
   view.addEventListener('scroll', () => {
     if (!editor.hasFocusInside()) updatePageLabel();
   });
@@ -802,6 +824,15 @@ function connectEvents() {
   });
 
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => ribbon.update());
+}
+
+let commentsTimer = 0;
+function scheduleComments() {
+  if (!commentsPane.visible) return;
+  clearTimeout(commentsTimer);
+  commentsTimer = setTimeout(() => {
+    if (!commentsPane.host.contains(document.activeElement)) commentsPane.render();
+  }, 300);
 }
 
 let outlineTimer = 0;
@@ -1204,6 +1235,40 @@ function toggleSpelling() {
   ribbon.update();
 }
 
+function commentAuthor() {
+  return settings.author || info.userName || t('Unknown author');
+}
+
+function showComments(on) {
+  commentsPane.show(on);
+  ribbon.update();
+}
+
+function newComment() {
+  const r = editor.range() || editor.lastRange;
+  if (!r || !editor.root.contains(r.commonAncestorContainer)) {
+    return message(t('New comment'), t('Place the cursor in the text first.'));
+  }
+  if (r.collapsed) {
+    editor.focus();
+    editor.selectWordAtCursor();
+  }
+  const current = editor.range();
+  if (!current || current.collapsed) return message(t('New comment'), t('Select the text that the comment is about.'));
+  const id = comments.add(commentAuthor());
+  if (!editor.edit(() => markSelection(editor, id))) {
+    comments.remove(id);
+    return;
+  }
+  showComments(true);
+  commentsPane.edit(id);
+}
+
+function stepComment(delta) {
+  if (!commentsPane.visible) showComments(true);
+  if (!commentsPane.step(delta)) toast(t('The document has no comments.'));
+}
+
 function readAloud() {
   if (speechSynthesis.speaking) {
     speechSynthesis.cancel();
@@ -1408,12 +1473,27 @@ function dirname(p) {
 // Documents
 // ---------------------------------------------------------------------------
 
+// Loads the comments of a file; marks of unknown comments are removed and changed ids renumbered.
+function applyComments(html, list) {
+  const ids = comments.load(list);
+  if (!html.includes('data-comment')) return html;
+  const holder = document.createElement('div');
+  holder.innerHTML = html;
+  for (const span of holder.querySelectorAll('[data-comment]')) {
+    const id = ids.get(span.dataset.comment);
+    if (id && !comments.get(id).parent) span.dataset.comment = String(id);
+    else delete span.dataset.comment;
+  }
+  return holder.innerHTML;
+}
+
 function newDocument() {
   doc.path = null;
   doc.name = t('Untitled');
   doc.format = settings.defaultFormat === 'html' ? 'html' : settings.defaultFormat === 'txtp' ? 'txtp' : 'wsd';
   doc.styles = new StyleSet();
   doc.extras = [];
+  comments.clear();
   doc.lineEnding = null;
   view.page = defaultPage();
   view.hf = defaultHeaderFooter();
@@ -1422,6 +1502,7 @@ function newDocument() {
   fillStyleGallery();
   editor.setHtml('<p><br></p>');
   view.layoutNow();
+  commentsPane.render();
   editor.history.markSaved();
   updateTitle();
   updateStatus();
@@ -1468,6 +1549,7 @@ function extensionOf(p) {
 function documentState() {
   return {
     html: editor.html(), page: view.page, hf: view.hf, noteFormats: view.noteFormats, styles: doc.styles, extras: doc.extras,
+    comments: comments.used(editor.root),
     lang: (settings.spellLanguages || [])[0] || language(),
   };
 }
@@ -1567,10 +1649,12 @@ async function loadFile(file) {
     view.noteFormats = parsed.noteFormats || defaultNoteFormats();
     applyStyles();
     fillStyleGallery();
-    editor.setHtml(parsed.html || '<p><br></p>');
+    editor.setHtml(applyComments(parsed.html || '<p><br></p>', parsed.comments));
     view.layoutNow();
     editor.history.markSaved();
     view.scroller.scrollTop = 0;
+    if (comments.map.size) showComments(true);
+    else commentsPane.render();
     placeCaret(editor.root.firstElementChild, true);
     if (view.mode === 'outline') buildOutline();
     updateTitle();
@@ -1620,8 +1704,6 @@ async function save(askForPath) {
     if (format === 'wsd' || format === 'txtp') {
       data = await writeTxtp(state, format === 'wsd' ? 'wordspace' : 'textpad', info.version);
     } else if (format === 'docx' || format === 'odt' || format === 'rtf') {
-      if (state.extras.some((x) => x.startsWith('<comments')) &&
-        !await confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', format.toUpperCase(), t('comments')))) return false;
       const title = doc.name.replace(/\.[^.]+$/, '');
       const writer = { docx: writeDocx, odt: writeOdt, rtf: writeRtf }[format];
       data = await writer({ ...state, title });
@@ -1658,7 +1740,7 @@ async function warnLostFeatures(formatName, state) {
   const lost = [];
   const hf = state.hf;
   if (['header', 'footer'].some((p) => hf[p].primary || hf[p].first || hf[p].even)) lost.push(t('headers and footers'));
-  if (state.extras.some((x) => x.startsWith('<comments'))) lost.push(t('comments'));
+  if (state.comments.length) lost.push(t('comments'));
   if (!lost.length) return true;
   return confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', formatName, lost.join(', ')));
 }

@@ -313,6 +313,13 @@ function registerIpc() {
     platform: process.platform,
     locale: app.getLocale(),
     systemLocale: app.getSystemLocale ? app.getSystemLocale() : app.getLocale(),
+    userName: (() => {
+      try {
+        return os.userInfo().username;
+      } catch {
+        return '';
+      }
+    })(),
   }));
 
   ipcMain.handle('app:ready', () => {

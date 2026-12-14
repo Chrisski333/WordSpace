@@ -35,7 +35,7 @@ const ENDNOTE_FORMATS = { aftnnar: 'arabic', aftnnrlc: 'roman', aftnnruc: 'roman
 // destinations whose text is not part of the document
 const SKIP = new Set(['author', 'buptim', 'comment', 'company', 'creatim', 'doccomm', 'falt', 'filetbl', 'fldtype',
   'generator', 'keywords', 'manager', 'nonshppict', 'operator', 'printim', 'private', 'revtim', 'revtbl', 'rsidtbl',
-  'subject', 'template', 'xmlnstbl', 'listtext', 'pntext', 'pntxta', 'pntxtb', 'atnid', 'atnauthor', 'annotation',
+  'subject', 'template', 'xmlnstbl', 'listtext', 'pntext', 'pntxta', 'pntxtb',
   'bkmkstart', 'bkmkend', 'latentstyles', 'themedata', 'colorschememapping', 'datastore', 'mmathPr', 'pgdsctbl',
   'listpicture', 'panose', 'fname', 'xe', 'tc', 'tcn', 'userprops', 'docvar', 'wgrffmtfilter', 'ftnsep', 'ftnsepc',
   'aftnsep', 'aftnsepc', 'ftncn', 'aftncn', 'objdata', 'objclass', 'objname', 'protusertbl', 'defchp', 'defpap',
@@ -81,6 +81,10 @@ class RtfReader {
     this.bytes = [];            // pending \'hh bytes
     this.colorEntries = 0;
     this.pictures = 0;
+    this.comments = [];          // {id, author, date, text, done, parent}
+    this.commentRefs = new Map(); // range name -> comment
+    this.openComments = [];      // names of the open comment ranges
+    this.pendingAuthor = '';
   }
 
   // ---- tokens -------------------------------------------------------------
@@ -496,6 +500,21 @@ class RtfReader {
         s.para = newPara();
         this.beginTarget(s);
         return true;
+      case 'atrfstart': case 'atrfend': case 'atnauthor': case 'atnid': case 'atnref': case 'atndate': case 'atnparent':
+        s.dest = name;
+        s.owner = true;
+        s.textBuf = '';
+        return true;
+      case 'annotation':
+        if (parentDest !== 'body' || s.inNote) return false;
+        s.dest = 'annotation';
+        s.owner = true;
+        s.inNote = true;
+        s.annotation = { ref: '', date: 0, author: this.pendingAuthor || '' };
+        this.pendingAuthor = '';
+        s.para = newPara();
+        this.beginTarget(s);
+        return true;
       case 'field': s.field = { instr: '', kind: null }; return false;
       case 'fldinst': s.dest = 'fldinst'; s.owner = true; return true;
       case 'fldrslt': this.beginFieldResult(); return true;
@@ -519,6 +538,29 @@ class RtfReader {
         break;
       case 'title':
         this.title = closing.textBuf;
+        break;
+      case 'atrfstart': {
+        const name = closing.textBuf.trim();
+        if (name && !this.openComments.includes(name) && this.openComments.length < 100) this.openComments.push(name);
+        break;
+      }
+      case 'atrfend': {
+        const name = closing.textBuf.trim();
+        this.openComments = this.openComments.filter((x) => x !== name);
+        break;
+      }
+      case 'atnauthor':
+        this.pendingAuthor = closing.textBuf.trim().slice(0, 200);
+        break;
+      case 'atnref': case 'atndate': {
+        const a = closing.annotation;  // shared with the annotation group
+        if (!a) break;
+        if (closing.dest === 'atnref') a.ref = closing.textBuf.trim();
+        else a.date = Number(closing.textBuf.trim()) || 0;
+        break;
+      }
+      case 'annotation':
+        this.endAnnotation(closing);
         break;
       case 'pict':
         this.picture(closing.pict);
@@ -616,7 +658,7 @@ class RtfReader {
     const s = this.state;
     if (!str) return;
     switch (s.dest) {
-      case 'body': case 'note': case 'header': case 'fldrslt':
+      case 'body': case 'note': case 'header': case 'fldrslt': case 'annotation':
         if (s.skipResult) return;
         if (s.char.hidden) return;
         this.appendText(str.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''));
@@ -670,20 +712,53 @@ class RtfReader {
         if (s.pict.size <= MAX_PICTURE * 2) s.pict.hex.push(hex);
         return;
       }
-      case 'title': s.textBuf += str; return;
+      case 'title': case 'atrfstart': case 'atrfend': case 'atnauthor': case 'atnid': case 'atnref': case 'atndate': case 'atnparent':
+        if (s.textBuf.length < 1000) s.textBuf += str;
+        return;
       default:
         return;
     }
+  }
+
+  // The end of an annotation: a comment on the range with the same name, a reply when that range
+  // already has one, or a comment at this point.
+  endAnnotation(closing) {
+    const holder = this.endTarget(closing);
+    if (this.comments.length >= 10000) return;
+    const text = [...holder.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li')].map((p) => p.textContent).join('\n') || holder.textContent;
+    const a = closing.annotation;
+    const comment = { id: this.comments.length + 1, author: a.author, date: dttmToIso(a.date), text: text.replace(/^\s+/, ''), done: false, parent: 0 };
+    this.comments.push(comment);
+    const first = a.ref && this.commentRefs.get(a.ref);
+    if (first) {
+      comment.parent = first.id;
+      return;
+    }
+    if (a.ref) {
+      this.commentRefs.set(a.ref, comment);
+      return;
+    }
+    const mark = el('span');
+    mark.dataset.comment = String(comment.id);
+    mark.textContent = '\u200b';
+    this.inline(mark);
   }
 
   // Text in the current paragraph, in a span with the current character format.
   appendText(str) {
     const target = this.target;
     this.ensureParagraph();
-    const key = JSON.stringify(this.state.char) + (target.link ? '|a' : '');
+    const comment = target === this.body && this.openComments.length ? this.openComments[0] : '';
+    const key = JSON.stringify(this.state.char) + (target.link ? '|a' : '') + (comment ? `|c${comment}` : '');
     if (!target.run || target.runKey !== key || !target.run.isConnected && target.run.parentNode === null) {
       const span = this.spanFor(this.state.char, this.paraStyleChar());
-      const parent = target.link && target.link.isConnected !== undefined ? target.link : target.para;
+      let parent = target.link && target.link.isConnected !== undefined ? target.link : target.para;
+      if (comment) {
+        const mark = el('span');
+        mark.dataset.rtfComment = comment;
+        parent.append(mark);
+        parent = mark;
+      }
       if (span) {
         parent.append(span);
         target.run = span;
@@ -1059,10 +1134,32 @@ class RtfReader {
     // the normal style from \s0
     const normal = this.styles.get(0);
     if (normal) this.setStyle('normal', normal);
+    // comment ranges: their names become the ids of the comments
+    for (const mark of this.body.holder.querySelectorAll('[data-rtf-comment]')) {
+      const comment = this.commentRefs.get(mark.dataset.rtfComment);
+      if (comment) mark.dataset.comment = String(comment.id);
+      delete mark.dataset.rtfComment;
+    }
     const clean = el('div');
     clean.append(sanitizeFragment(this.body.holder.innerHTML));
-    return { html: clean.innerHTML || '<p><br></p>', page: this.page, hf: this.hf, styles: this.styleSet, noteFormats: this.noteFormats, extras: [], title: this.title };
+    return {
+      html: clean.innerHTML || '<p><br></p>', page: this.page, hf: this.hf, styles: this.styleSet, noteFormats: this.noteFormats,
+      extras: [], title: this.title, comments: this.comments,
+    };
   }
+}
+
+// A DTTM date (minutes, hours, day, month, year since 1900 in bit fields) as ISO text.
+function dttmToIso(v) {
+  if (!v) return '';
+  const minute = v & 63;
+  const hour = (v >>> 6) & 31;
+  const day = (v >>> 11) & 31;
+  const month = (v >>> 16) & 15;
+  const year = 1900 + ((v >>> 20) & 511);
+  if (!day || !month || month > 12 || minute > 59 || hour > 23) return '';
+  const d = new Date(year, month - 1, day, hour, minute);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace(/\.\d+Z$/, 'Z');
 }
 
 function newCellDef() {

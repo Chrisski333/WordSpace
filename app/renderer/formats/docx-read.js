@@ -221,6 +221,72 @@ class DocxReader {
     this.styleSet = new StyleSet();
     this.themeFonts = { major: '', minor: '' };
     this.rels = new Map();
+    this.comments = new Map();     // Word comment id -> {id, author, date, text, done, parent}
+    this.openComments = [];        // ids of the comments whose range is open (main text only)
+    this.runCount = 0;
+    this.lastStart = null;
+    this.repliesKnown = false;     // commentsExtended.xml gives the replies
+  }
+
+  // comments.xml and commentsExtended.xml (replies and "done")
+  async readComments(part, extendedPart) {
+    if (!part) return;
+    const root = parseXml(await this.zip.text(part));
+    if (!root) return;
+    const byPara = new Map();
+    let n = 0;
+    for (const c of children(root, 'comment')) {
+      if (++n > 10000) break;
+      const id = attr(c, 'id');
+      const paragraphs = children(c, 'p');
+      const text = paragraphs.map((p) => [...p.getElementsByTagNameNS('*', '*')]
+        .map((e) => (e.localName === 't' ? e.textContent : e.localName === 'tab' ? '\t' : e.localName === 'br' ? '\n' : ''))
+        .join('')).join('\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+      const comment = { id: this.comments.size + 1, author: attr(c, 'author') || '', date: attr(c, 'date') || '', text, done: false, parent: 0 };
+      this.comments.set(id, comment);
+      const last = paragraphs[paragraphs.length - 1];
+      const paraId = last && attr(last, 'paraId');
+      if (paraId) byPara.set(paraId.toUpperCase(), comment);
+    }
+    const ext = extendedPart ? parseXml(await this.zip.text(extendedPart)) : null;
+    this.repliesKnown = children(ext, 'commentEx').some((e) => attr(e, 'paraIdParent'));
+    for (const e of children(ext, 'commentEx')) {
+      const comment = byPara.get((attr(e, 'paraId') || '').toUpperCase());
+      if (!comment) continue;
+      comment.done = attr(e, 'done') === '1';
+      const parent = byPara.get((attr(e, 'paraIdParent') || '').toUpperCase());
+      if (parent && parent !== comment && !parent.parent) comment.parent = parent.id;
+    }
+  }
+
+  // The comment of the text at the current position (a comment, not a reply).
+  activeComment() {
+    for (const id of this.openComments) {
+      const c = this.comments.get(id);
+      if (c && !c.parent) return c.id;
+    }
+    return 0;
+  }
+
+  commentMark(node) {
+    const name = node.localName;
+    if (name !== 'commentRangeStart' && name !== 'commentRangeEnd') return false;
+    const id = attr(node, 'id');
+    if (name === 'commentRangeStart') {
+      // Two comments on the same text without reply information: the second answers the first.
+      const before = this.lastStart;
+      const comment = this.comments.get(id);
+      const first = before && this.comments.get(before.id);
+      if (comment && first && before.runs === this.runCount && !comment.parent && !first.parent && comment !== first &&
+        this.openComments.includes(before.id) && !this.repliesKnown) {
+        // the older one is the comment
+        if (comment.date && first.date && comment.date < first.date) first.parent = comment.id;
+        else comment.parent = first.id;
+      }
+      this.lastStart = { id, runs: this.runCount };
+      if (!this.openComments.includes(id)) this.openComments.push(id);
+    } else this.openComments = this.openComments.filter((x) => x !== id);
+    return true;
   }
 
   count() {
@@ -285,10 +351,11 @@ class DocxReader {
       this.rels = saved;
     }
 
+    await this.readComments(target('/comments'), target('/commentsExtended'));
     const body = child(root, 'body');
     if (!body) throw new FormatError(t('The Word document is damaged or uses unsupported features.'));
     const holder = document_createElement('div');
-    await this.blocks(body, holder, 0, {});
+    await this.blocks(body, holder, 0, { main: true });
 
     // page setup, headers and footers: the last section
     const sectPr = child(body, 'sectPr') || [...body.getElementsByTagNameNS('*', 'sectPr')].pop();
@@ -302,7 +369,10 @@ class DocxReader {
     }
     const clean = document_createElement('div');
     clean.append(sanitizeFragment(holder.innerHTML));
-    return { html: clean.innerHTML || '<p><br></p>', page, hf, styles: this.styleSet, noteFormats: this.noteFormats, extras: [] };
+    return {
+      html: clean.innerHTML || '<p><br></p>', page, hf, styles: this.styleSet, noteFormats: this.noteFormats, extras: [],
+      comments: [...this.comments.values()],
+    };
   }
 
   async readTheme(part) {
@@ -459,6 +529,7 @@ class DocxReader {
     for (const node of container.children) {
       this.count();
       const name = node.localName;
+      if (context.main && this.commentMark(node)) continue;
       if (name === 'p') {
         const { elements, props } = await this.paragraph(node, depth, context);
         elements.forEach((element, i) => {
@@ -547,7 +618,7 @@ class DocxReader {
     if (direct.pageBreakBefore) s.breakBefore = 'page';
     if (direct.background) s.backgroundColor = direct.background;
     const paragraphRun = this.resolveParagraphStyle(style.wordId || direct.style || this.normalId).runProps;
-    const state = { field: null, base: paragraphRun, context };
+    const state = { field: null, base: paragraphRun, context, inMain: !!context.main };
     await this.inline(node, element, depth, state);
     // A page break inside the paragraph: the text after it starts a new paragraph on the next page.
     const elements = [element];
@@ -592,7 +663,20 @@ class DocxReader {
     for (const node of container.children) {
       this.count();
       switch (node.localName) {
-        case 'r': await this.run(node, out, state); break;
+        case 'r': {
+          if (state.inMain) this.runCount++;
+          const comment = state.inMain ? this.activeComment() : 0;
+          if (comment) {
+            const span = document_createElement('span');
+            span.dataset.comment = String(comment);
+            await this.run(node, span, state);
+            if (span.firstChild) out.append(span);
+          } else await this.run(node, out, state);
+          break;
+        }
+        case 'commentRangeStart': case 'commentRangeEnd':
+          if (state.inMain) this.commentMark(node);
+          break;
         case 'hyperlink': {
           const id = attr(node, 'id');
           const anchor = attr(node, 'anchor');

@@ -46,5 +46,5 @@ Punkte stehen in `README.md` (Deutsch).
   roh erhalten), `html.js`, `text.js`, `zip.js` (ZIP lesen/schreiben mit `CompressionStream`, Grenzen gegen
   ZIP-Bomben), `docx-read.js` und `docx-write.js` (Word), `odt-read.js` und `odt-write.js` (OpenDocument), `rtf-read.js` und `rtf-write.js` (RTF), `epub.js` (EPUB), `doc-read.js` (Word 97–2003: Compound File, Piece Table, CHPX/PAPX), `sheet.js` (Tabellen-Export XLSX/ODS/XLS/CSV). Maße: Längen in px (96 dpi), Schriftgrößen in pt,
   Seiten in mm; in DOCX Twips (1/1440 Zoll, px = Twips/15), halbe Punkte für Schriftgrößen, EMU für Bilder.
-- `styles.js` (Formatvorlagen), `tables.js`, `images.js`, `find.js`, `dialogs.js`, `ribbon.js`, `ui.js`.
+- `comments.js` (Kommentare: Markierung `<span data-comment="id">`, Speicher `Comments`, Bereich `CommentsPane`), `styles.js` (Formatvorlagen), `tables.js`, `images.js`, `find.js`, `dialogs.js`, `ribbon.js`, `ui.js`.
 - `app.js` – Befehle, Menüband, Statusleiste, Backstage, Öffnen/Speichern.

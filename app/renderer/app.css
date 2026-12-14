@@ -135,6 +135,27 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .outline-item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 4px 8px; cursor: default; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .outline-item:hover { background: var(--hover); }
 
+#comments-pane { width: 280px; flex: none; overflow: hidden; position: relative; background: var(--bg, transparent); border-left: 1px solid var(--border); }
+#comments-pane[hidden] { display: none; }
+.cm-inner { position: relative; min-height: 100%; }
+.cm-empty { padding: 12px; color: var(--text-2); }
+.cm-card { position: absolute; left: 8px; right: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.cm-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.cm-card.done > .cm-text, .cm-card.done > .cm-head .cm-author { opacity: .6; }
+.cm-reply { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); margin-left: 10px; }
+.cm-head { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.cm-author { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-date { color: var(--text-2); white-space: nowrap; }
+.cm-tools { margin-left: auto; display: flex; gap: 2px; }
+.cm-button { border: 0; background: none; padding: 2px; border-radius: 4px; display: flex; color: inherit; }
+.cm-button:hover { background: var(--hover); }
+.cm-text { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-size: 13px; padding: 3px 4px; margin-top: 2px; }
+.cm-text:focus { border-color: var(--accent); outline: none; background: var(--surface); }
+#editor [data-comment] { background: rgba(255, 196, 0, .28); border-bottom: 1px solid rgba(220, 160, 0, .9); }
+#editor [data-comment].cm-active { background: rgba(255, 196, 0, .55); }
+
 #zoomer { margin: 24px auto; position: relative; }
 #canvas { position: relative; transform-origin: 0 0; }
 .sheet { position: absolute; left: 0; background: #fff; box-shadow: var(--sheet-shadow); }
@@ -292,5 +313,5 @@ table.stats td:last-child { text-align: right; font-variant-numeric: tabular-num
 #toast[hidden] { display: none; }
 
 @media print {
-  #ribbon, #statusbar, #outline-pane { display: none; }
+  #ribbon, #statusbar, #outline-pane, #comments-pane { display: none; }
 }

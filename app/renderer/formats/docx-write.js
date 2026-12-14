@@ -67,6 +67,10 @@ class DocxWriter {
     this.notes = { foot: [], end: [] };
     this.parts = [];         // headers and footers: {name, xml, type}
     this.pictureCount = 0;
+    this.comments = new Map();      // id -> comment (with its replies in .replies)
+    this.commentLast = new Map();   // id -> last marked element in the text
+    this.commentStarted = new Set();
+    this.body = null;
   }
 
   rel(type, target, external = false) {
@@ -196,9 +200,65 @@ class DocxWriter {
         // a nested block inside a paragraph (pasted content): its text continues the paragraph
         if (out) out += `<w:r>${runProps(format)}<w:br/></w:r>`;
       }
+      const commentId = this.body?.contains(child) ? Number(child.dataset.comment) : 0;
+      const comment = commentId ? this.comments.get(commentId) : null;
+      if (comment && !this.commentStarted.has(commentId)) {
+        this.commentStarted.add(commentId);
+        for (const c of [comment, ...comment.replies]) out += `<w:commentRangeStart w:id="${c.wordId}"/>`;
+      }
       out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      if (comment && this.commentLast.get(commentId) === child) {
+        for (const c of [comment, ...comment.replies]) {
+          out += `<w:commentRangeEnd w:id="${c.wordId}"/><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:commentReference w:id="${c.wordId}"/></w:r>`;
+        }
+      }
     }
     return out;
+  }
+
+  // The comments of the text (comments.xml) and their replies and states (commentsExtended.xml).
+  prepareComments(holder) {
+    this.body = holder;
+    const list = this.doc.comments || [];
+    let wordId = 0;
+    let paraId = 0x10000000;
+    for (const c of list) {
+      if (c.parent) continue;
+      this.comments.set(Number(c.id), { ...c, wordId: wordId++, paraId: (paraId++).toString(16).toUpperCase(), replies: [] });
+    }
+    for (const c of list) {
+      const parent = c.parent && this.comments.get(Number(c.parent));
+      if (parent) parent.replies.push({ ...c, wordId: wordId++, paraId: (paraId++).toString(16).toUpperCase(), parentPara: parent.paraId });
+    }
+    for (const span of holder.querySelectorAll('[data-comment]')) {
+      const id = Number(span.dataset.comment);
+      if (this.comments.has(id)) this.commentLast.set(id, span);
+    }
+  }
+
+  commentsXml() {
+    const all = [];
+    for (const c of this.comments.values()) {
+      if (!this.commentStarted.has(Number(c.id))) continue;
+      all.push(c, ...c.replies);
+    }
+    if (!all.length) return null;
+    const W14 = 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"';
+    const initials = (name) => name.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 9).toUpperCase();
+    const comments = all.map((c) => {
+      const lines = String(c.text || '').split('\n');
+      const paragraphs = lines.map((line, i) => `<w:p${i === lines.length - 1 ? ` w14:paraId="${c.paraId}" w14:textId="77777777"` : ''}>` +
+        '<w:pPr><w:pStyle w:val="CommentText"/></w:pPr>' +
+        (i === 0 ? '<w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:annotationRef/></w:r>' : '') +
+        (line ? `<w:r><w:t xml:space="preserve">${esc(line)}</w:t></w:r>` : '') + '</w:p>').join('');
+      return `<w:comment w:id="${c.wordId}" w:author="${esc(c.author || '')}"${c.date ? ` w:date="${esc(c.date)}"` : ''} w:initials="${esc(initials(c.author || ''))}">${paragraphs}</w:comment>`;
+    }).join('');
+    const ext = all.map((c) => `<w15:commentEx w15:paraId="${c.paraId}"${c.parentPara ? ` w15:paraIdParent="${c.parentPara}"` : ''} w15:done="${c.done ? 1 : 0}"/>`).join('');
+    return {
+      comments: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:comments ${NS} ${W14}>${comments}</w:comments>`,
+      extended: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w15:commentsEx xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml">' +
+        `${ext}</w15:commentsEx>`,
+    };
   }
 
   // ---- lists --------------------------------------------------------------
@@ -465,7 +525,15 @@ class DocxWriter {
     const doc = this.doc;
     const holder = document.createElement('div');
     holder.append(sanitizeFragment(doc.html));
+    this.prepareComments(holder);
     let body = await this.blocks(holder, 0, {});
+    const commentParts = this.commentsXml();
+    if (commentParts) {
+      this.rel(`${REL}/comments`, 'comments.xml');
+      this.rel('http://schemas.microsoft.com/office/2011/relationships/commentsExtended', 'commentsExtended.xml');
+      this.parts.push({ name: 'comments.xml', part: 'comments', xml: commentParts.comments });
+      this.parts.push({ name: 'commentsExtended.xml', part: 'commentsExtended', xml: commentParts.extended });
+    }
     if (!body) body = '<w:p/>';
 
     // section: headers, footers, page

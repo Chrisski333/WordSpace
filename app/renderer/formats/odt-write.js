@@ -22,7 +22,8 @@ const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
   'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
   'xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
   'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" ' +
-  'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3"';
+  'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+  'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3"';
 const MAX_DEPTH = 20;
 const PX_PT = 0.75;
 const LIST_FORMATS = {
@@ -177,6 +178,28 @@ class OdtWriter {
     };
     this.scope = this.scopes.styles;
     this.firstParagraph = false;
+    this.comments = new Map();      // id -> comment with .replies
+    this.commentLast = new Map();   // id -> last marked element
+    this.commentStarted = new Set();
+    this.body = null;
+  }
+
+  prepareComments(holder) {
+    this.body = holder;
+    const list = this.doc.comments || [];
+    for (const c of list) if (!c.parent) this.comments.set(Number(c.id), { ...c, replies: [] });
+    for (const c of list) if (c.parent) this.comments.get(Number(c.parent))?.replies.push(c);
+    for (const span of holder.querySelectorAll('[data-comment]')) {
+      const id = Number(span.dataset.comment);
+      if (this.comments.has(id)) this.commentLast.set(id, span);
+    }
+  }
+
+  annotation(c, name, parentName) {
+    const paragraphs = String(c.text || '').split('\n').map((line) => `<text:p>${odfText(line, false, { space: true })}</text:p>`).join('');
+    return `<office:annotation${name ? ` office:name="${name}"` : ''}${parentName ? ` loext:parent-name="${parentName}"` : ''}` +
+      `${c.done ? ' loext:resolved="true"' : ''}><dc:creator>${esc(c.author || '')}</dc:creator>` +
+      `${c.date ? `<dc:date>${esc(c.date.replace(/Z$/, ''))}</dc:date>` : ''}${paragraphs}</office:annotation>`;
   }
 
   // An automatic style: the same properties give the same name.
@@ -288,7 +311,20 @@ class OdtWriter {
         continue;
       }
       if (/^(P|H[1-6]|DIV|LI)$/.test(tag) && out) out += '<text:line-break/>';
+      const commentId = this.body?.contains(child) ? Number(child.dataset.comment) : 0;
+      const comment = commentId ? this.comments.get(commentId) : null;
+      if (comment && !this.commentStarted.has(commentId)) {
+        this.commentStarted.add(commentId);
+        const name = `__Annotation__${commentId}`;
+        out += this.annotation(comment, name);
+        comment.replies.forEach((r, i) => { out += this.annotation(r, `${name}_${i + 1}`, name); });
+      }
       out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      if (comment && this.commentLast.get(commentId) === child) {
+        out += `<office:annotation-end office:name="__Annotation__${commentId}"/>`;
+        comment.replies.forEach((r, i) => { out += `<office:annotation-end office:name="__Annotation__${commentId}_${i + 1}"/>`; });
+        if (context.space) context.space.space = false;
+      }
     }
     return out;
   }
@@ -585,6 +621,7 @@ class OdtWriter {
     this.firstParagraph = true;
     const holder = document.createElement('div');
     holder.append(sanitizeFragment(doc.html));
+    this.prepareComments(holder);
     let body = await this.blocks(holder, 0, {});
     if (!body) body = '<text:p text:style-name="Standard"/>';
     const named = this.namedStyles();

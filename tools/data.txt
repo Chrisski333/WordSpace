@@ -684,3 +684,10 @@ CSV file|CSV-Datei|Fichier CSV|File CSV|CSV-bestand|Ficheiro CSV|Archivo CSV
 Excel workbook|Excel-Arbeitsmappe|Classeur Excel|Cartella di lavoro Excel|Excel-werkmap|Livro do Excel|Libro de Excel
 Excel 97-2003 workbook|Excel-97-2003-Arbeitsmappe|Classeur Excel 97-2003|Cartella di lavoro Excel 97-2003|Excel 97-2003-werkmap|Livro do Excel 97-2003|Libro de Excel 97-2003
 OpenDocument spreadsheet|OpenDocument-Tabelle|Feuille de calcul OpenDocument|Foglio di calcolo OpenDocument|OpenDocument-spreadsheet|Folha de cálculo OpenDocument|Hoja de cálculo OpenDocument
+Adds a comment to the selected text|Fügt dem markierten Text einen Kommentar hinzu|Ajoute un commentaire au texte sélectionné|Aggiunge un commento al testo selezionato|Voegt een opmerking toe aan de geselecteerde tekst|Adiciona um comentário ao texto selecionado|Añade un comentario al texto seleccionado
+Comment|Kommentar|Commentaire|Commento|Opmerking|Comentário|Comentario
+Mark as done|Als erledigt markieren|Marquer comme résolu|Segna come risolto|Markeren als opgelost|Marcar como resolvido|Marcar como resuelto
+No comments|Keine Kommentare|Aucun commentaire|Nessun commento|Geen opmerkingen|Sem comentários|Sin comentarios
+Place the cursor in the text first.|Setzen Sie zuerst den Cursor in den Text.|Placez d'abord le curseur dans le texte.|Posiziona prima il cursore nel testo.|Plaats eerst de cursor in de tekst.|Coloque primeiro o cursor no texto.|Coloque primero el cursor en el texto.
+Reopen|Wieder öffnen|Rouvrir|Riapri|Heropenen|Reabrir|Reabrir
+Unknown author|Unbekannter Autor|Auteur inconnu|Autore sconosciuto|Onbekende auteur|Autor desconhecido|Autor desconocido

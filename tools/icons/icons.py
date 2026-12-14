@@ -207,6 +207,9 @@ I['comments'] = BUBBLE + lines([8, 11], 5.5, 14.5, A)
 I['commentdelete'] = BUBBLE + '<path d="M8 7.5l4 4M12 7.5l-4 4" stroke="{rd}" stroke-width="1.4" stroke-linecap="round"/>'
 I['commentprev'] = BUBBLE + '<path d="M11.5 7l-2.5 2.5 2.5 2.5" ' + A + '/>'
 I['commentnext'] = BUBBLE + '<path d="M8.5 7l2.5 2.5-2.5 2.5" ' + A + '/>'
+I['commentreply'] = BUBBLE + '<path d="M12.5 11.5v-1a2 2 0 0 0-2-2H7.5M9.5 6.5l-2 2 2 2" ' + A + '/>'
+I['commentdone'] = BUBBLE + '<path d="M7 9.5l2 2 4-4" ' + A + '/>'
+I['commentreopen'] = BUBBLE + '<path d="M12.5 9.5a2.5 2.5 0 1 1-1-2M11.5 5.8v1.9h-1.9" ' + A + '/>'
 I['readaloud'] = ('<path d="M3 8h3l4-3.5v11L6 12H3z" fill="{bg}" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round"/>'
                   '<path d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5.5a6.3 6.3 0 0 1 0 9" ' + A + '/>')
 # ---- proofing

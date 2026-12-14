@@ -190,6 +190,45 @@ class OdtReader {
     this.headingsTaken = new Set();
     this.noteFormats = defaultNoteFormats();
     this.pictures = 0;
+    this.comments = [];           // {id, author, date, text, done, parent}
+    this.commentNames = new Map(); // office:name -> comment
+    this.openComments = [];       // comments whose range is open
+  }
+
+  // An office:annotation in the main text: a comment (ranged up to office:annotation-end, else at
+  // a point), or a reply to the annotation before it.
+  annotation(node, out) {
+    if (this.comments.length >= 10000) return;
+    const text = children(node, 'p').map((p) => p.textContent.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')).join('\n');
+    const comment = {
+      id: this.comments.length + 1, author: child(node, 'creator')?.textContent || '', date: child(node, 'date')?.textContent || '',
+      text, done: attr(node, 'resolved') === 'true', parent: 0,
+    };
+    if (comment.date && !/Z|[+-]\d\d:\d\d$/.test(comment.date)) comment.date += 'Z';
+    const name = attr(node, 'name');
+    const parentName = attr(node, 'parent-name');
+    const previous = node.previousElementSibling;
+    const parent = parentName ? this.commentNames.get(parentName)
+      : !name && previous?.localName === 'annotation' ? this.commentNames.get(previous) : null;
+    this.comments.push(comment);
+    if (name) this.commentNames.set(name, comment);
+    this.commentNames.set(node, comment);
+    if (parent) {
+      comment.parent = parent.parent || parent.id;
+      return;
+    }
+    if (parentName) {
+      // LibreOffice writes a reply before the comment it answers
+      comment.pendingParent = parentName;
+      return;
+    }
+    if (name) this.openComments.push(comment);
+    else {
+      const span = el('span');
+      span.dataset.comment = String(comment.id);
+      span.textContent = '\u200b';
+      out.append(span);
+    }
   }
 
   count() {
@@ -217,12 +256,21 @@ class OdtReader {
     const body = child(child(content, 'body'), 'text');
     if (!body) throw err();
     const holder = el('div');
-    await this.blocks(body, holder, 0, {});
+    await this.blocks(body, holder, 0, { main: true });
 
+    for (const c of this.comments) {
+      if (!c.pendingParent) continue;
+      const parent = this.commentNames.get(c.pendingParent);
+      c.parent = parent && parent !== c ? parent.parent || parent.id : 0;
+      delete c.pendingParent;
+    }
     const { page, hf } = await this.pageSetup(styles);
     const clean = el('div');
     clean.append(sanitizeFragment(holder.innerHTML));
-    return { html: clean.innerHTML || '<p><br></p>', page, hf, styles: this.styleSet, noteFormats: this.noteFormats, extras: [] };
+    return {
+      html: clean.innerHTML || '<p><br></p>', page, hf, styles: this.styleSet, noteFormats: this.noteFormats, extras: [],
+      comments: this.comments,
+    };
   }
 
   readStyles(root, auto, target = this.styles) {
@@ -453,7 +501,13 @@ class OdtReader {
       if (node.nodeType === Node.TEXT_NODE) {
         // white space is collapsed in ODF; <text:s> stands for extra spaces
         const text = node.data.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[ \t\r\n]+/g, ' ');
-        if (text) out.append(text);
+        if (!text) continue;
+        if (context.main && this.openComments.length) {
+          const span = el('span');
+          span.dataset.comment = String(this.openComments[0].id);
+          span.append(text);
+          out.append(span);
+        } else out.append(text);
         continue;
       }
       if (node.nodeType !== Node.ELEMENT_NODE) continue;
@@ -522,7 +576,15 @@ class OdtReader {
           break;
         }
         case 'soft-page-break': case 'bookmark': case 'bookmark-start': case 'bookmark-end': case 'reference-mark':
-        case 'annotation': case 'annotation-end': case 'change': case 'change-start': case 'change-end': case 'note-citation':
+        case 'annotation':
+          if (context.main) this.annotation(node, out);
+          break;
+        case 'annotation-end': {
+          const comment = this.commentNames.get(attr(node, 'name'));
+          this.openComments = this.openComments.filter((c) => c !== comment);
+          break;
+        }
+        case 'change': case 'change-start': case 'change-end': case 'note-citation':
           break;
         case 'ruby':
           await this.inline(child(node, 'ruby-base') || node, out, para, depth + 1, context);

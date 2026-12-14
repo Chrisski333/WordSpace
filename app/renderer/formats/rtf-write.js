@@ -43,6 +43,14 @@ function rtfText(text) {
   return out;
 }
 
+// A date as DTTM (minutes, hours, day, month, year since 1900 in bit fields).
+function dttm(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 0;
+  return (d.getMinutes() | (d.getHours() << 6) | (d.getDate() << 11) | ((d.getMonth() + 1) << 16) |
+    ((d.getFullYear() - 1900) << 20)) >>> 0;  // without the weekday, which some readers take as a sign
+}
+
 function signed(code) {
   return code > 32767 ? code - 65536 : code;
 }
@@ -55,6 +63,35 @@ class RtfWriter {
     this.lists = [];       // list table entries (RTF)
     this.listCount = 0;
     this.styleIndex = new Map();
+    this.comments = new Map();      // id -> comment with .replies
+    this.commentLast = new Map();
+    this.commentStarted = new Set();
+    this.body = null;
+  }
+
+  prepareComments(holder) {
+    this.body = holder;
+    const list = this.doc.comments || [];
+    for (const c of list) if (!c.parent) this.comments.set(Number(c.id), { ...c, replies: [] });
+    for (const c of list) if (c.parent) this.comments.get(Number(c.parent))?.replies.push(c);
+    for (const span of holder.querySelectorAll('[data-comment]')) {
+      const id = Number(span.dataset.comment);
+      if (this.comments.has(id)) this.commentLast.set(id, span);
+    }
+  }
+
+  // The annotation of a comment (and of each reply) after the end of its range.
+  annotations(id) {
+    const comment = this.comments.get(id);
+    let out = `{\\*\\atrfend ${id}}`;
+    for (const c of [comment, ...comment.replies]) {
+      const author = String(c.author || '');
+      const initials = author.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 9);
+      const text = String(c.text || '').split('\n').map((line) => rtfText(line)).join('\\par ');
+      out += `{\\*\\atnid ${rtfText(initials)}}{\\*\\atnauthor ${rtfText(author)}}\\chatn ` +
+        `{\\*\\annotation{\\*\\atnref ${id}}${c.date ? `{\\*\\atndate ${dttm(c.date)}}` : ''}\\pard\\plain ${text}}`;
+    }
+    return out;
   }
 
   font(name) {
@@ -213,7 +250,14 @@ class RtfWriter {
         continue;
       }
       if (/^(P|H[1-6]|DIV|LI)$/.test(tag) && out) out += '\\line ';
+      const commentId = this.body?.contains(child) ? Number(child.dataset.comment) : 0;
+      const comment = commentId ? this.comments.get(commentId) : null;
+      if (comment && !this.commentStarted.has(commentId)) {
+        this.commentStarted.add(commentId);
+        out += `{\\*\\atrfstart ${commentId}}`;
+      }
       out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      if (comment && this.commentLast.get(commentId) === child) out += this.annotations(commentId);
     }
     return out;
   }
@@ -482,6 +526,7 @@ class RtfWriter {
     const sheet = this.styleSheet();
     const holder = document.createElement('div');
     holder.append(sanitizeFragment(doc.html));
+    this.prepareComments(holder);
     const body = await this.blocks(holder, 0, {});
     const hf = doc.hf;
     let headers = '';

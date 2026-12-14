@@ -81,7 +81,13 @@ export function parseTxtp(text) {
       case 'body': result.html = containerHtml(child, 0); break;
       case 'headerfooter': result.hf = parseHeaderFooter(child); break;
       case 'notes': notes = parseNotes(child, result.noteFormats); break;
-      case 'comments': case 'library': case 'media':
+      case 'comments':
+        result.comments = [...child.children].filter((c) => c.nodeName === 'comment').map((c) => ({
+          id: c.getAttribute('id'), author: c.getAttribute('author') || '', date: c.getAttribute('date') || '',
+          done: c.getAttribute('done') === '1', parent: c.getAttribute('parent') || 0, text: c.textContent,
+        }));
+        break;
+      case 'library': case 'media':
         // Not edited by this version: written back unchanged.
         result.extras.push(new XMLSerializer().serializeToString(child));
         break;
@@ -564,7 +570,15 @@ export async function writeTxtp(doc, rootName, appVersion) {
     }
     w.close('notes');
   }
-  for (const extra of doc.extras || []) if (!/^<(library|media|notes)\b/.test(extra)) w.raw(extra);
+  if (doc.comments?.length) {
+    w.open('comments');
+    for (const c of doc.comments) {
+      w.element('comment', { id: c.id, author: c.author, date: c.date || undefined, done: c.done ? 1 : undefined,
+        parent: c.parent || undefined }, c.text);
+    }
+    w.close('comments');
+  }
+  for (const extra of doc.extras || []) if (!/^<(library|media|notes|comments)\b/.test(extra)) w.raw(extra);
   w.close(rootName);
   return w.toString();
 }
