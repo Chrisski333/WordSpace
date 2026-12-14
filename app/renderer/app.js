@@ -14,6 +14,8 @@ import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
 import { Comments, CommentsPane, markSelection } from './comments.js';
 import { GrammarChecker } from './grammar.js';
+import { Library, makeCite, markCitations, parseCite, updateDocument as updateCitations } from './bibliography.js';
+import { citationDialog, libraryDialog } from './bibliography-ui.js';
 import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
@@ -295,6 +297,10 @@ function buildCommands() {
     pageNumber: cmd(t('Page number'), 'pagenumber', () => pageNumberMenu()),
     hfOptions: cmd(t('Options...'), 'settings', () => headerFooterOptions()),
     toc: cmd(t('Table of contents'), 'toc', () => insertToc()),
+    sources: cmd(t('Manage sources'), 'sources', () => manageSources(), { tip: t('Add, edit, import and export the sources of this document') }),
+    citation: cmd(t('Insert citation'), 'citation', () => insertCitation(), { tip: t('Cites one or more sources at the cursor') }),
+    bibliography: cmd(t('Bibliography'), 'bibliography', () => insertBibliography(), { tip: t('Inserts the list of the cited sources') }),
+    updateBibliography: cmd(t('Update citations'), 'updatefields', () => refreshCitations(true)),
     footnote: cmd(t('Footnote'), 'footnote', () => insertNote('foot'), { shortcut: 'Mod+Alt+F' }),
     endnote: cmd(t('Endnote'), 'endnote', () => insertNote('end'), { shortcut: 'Mod+Alt+D' }),
     noteOptions: cmd(t('Note numbering...'), 'noteoptions', () => noteOptions()),
@@ -451,6 +457,7 @@ function buildRibbon() {
   ribbon.addTab('references', t('References'), [
     { label: t('Table of contents'), items: ['toc'] },
     { label: t('Footnotes'), items: ['footnote', 'endnote', { small: ['noteOptions'] }] },
+    { label: t('Citations and bibliography'), items: ['citation', 'sources', 'bibliography', { small: ['updateBibliography'] }] },
   ]);
 
   spaceBeforeBox = el('input', { type: 'number', class: 'rb-spacing', min: 0, max: 500, step: 1, title: t('Space before'),
@@ -824,8 +831,23 @@ function connectEvents() {
     scheduleComments();
     grammar.schedule();
   });
-  editor.addEventListener('content', () => grammar.schedule(100));
+  editor.addEventListener('content', () => {
+    markCitations(editor.root);
+    grammar.schedule(100);
+  });
   editor.root.addEventListener('contextmenu', (event) => grammarMenu(event));
+  // A double click on a citation edits it.
+  editor.root.addEventListener('dblclick', (event) => {
+    const cite = event.target.closest?.('span[data-cite]');
+    if (!cite || doc.kind === 'code') return;
+    event.preventDefault();
+    const r = document.createRange();
+    r.selectNode(cite);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    insertCitation();
+  });
   editor.addEventListener('selection', () => {
     syncRibbon();
     updatePageLabel();
@@ -1059,6 +1081,89 @@ async function insertLink() {
   }
   if (r && r.collapsed) editor.edit(() => document.execCommand('insertHTML', false, `<a href="${href.replace(/"/g, '&quot;')}">${href.replace(/</g, '&lt;')}</a>`));
   else editor.exec('createLink', href);
+}
+
+// ---------------------------------------------------------------------------
+// Reference management
+// ---------------------------------------------------------------------------
+
+const sourceFiles = {
+  pick: (filters) => ws.pickFile(filters),
+  save: (name, filters) => ws.saveDialog(doc.path ? doc.path.replace(/[^\\/]*$/, name) : name, filters),
+  write: (path, text) => ws.writeFile(path, new TextEncoder().encode(text), false),
+};
+
+async function manageSources() {
+  const library = await libraryDialog(doc.library, sourceFiles);
+  if (!library) return;
+  doc.library = library;
+  markModified(true);
+  refreshCitations(false);
+}
+
+// Writes the citations and the reference list again (one undo step, only if something changed).
+function refreshCitations(always) {
+  const probe = editor.root.cloneNode(true);
+  if (!updateCitations(probe, doc.library, t) && !always) return;
+  editor.edit(() => updateCitations(editor.root, doc.library, t));
+}
+
+// The citation in or selected by a range.
+function citationIn(range) {
+  if (!range) return null;
+  const node = range.startContainer;
+  const element = node?.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+  const inside = element?.closest?.('span[data-cite]');
+  if (inside) return inside;
+  const selected = node?.nodeType === Node.ELEMENT_NODE ? node.childNodes[range.startOffset] : null;
+  return selected?.matches?.('span[data-cite]') && range.toString() === selected.textContent ? selected : null;
+}
+
+async function insertCitation() {
+  const saved = (editor.range() || editor.lastRange)?.cloneRange();
+  if (doc.library.isEmpty) {
+    await manageSources();
+    if (doc.library.isEmpty) return;
+  }
+  const existing = citationIn(saved);
+  const old = existing ? parseCite(existing.dataset.cite) : null;
+  const result = await citationDialog(doc.library, old?.keys, old?.locator);
+  if (!result) return;
+  editor.edit(() => {
+    if (existing) {
+      existing.dataset.cite = makeCite(result.keys, result.locator);
+    } else {
+      const span = document.createElement('span');
+      span.dataset.cite = makeCite(result.keys, result.locator);
+      span.textContent = '\u2026';
+      const r = saved && editor.root.contains(saved.startContainer) ? saved : editor.range();
+      if (!r) return;
+      r.deleteContents();
+      r.insertNode(span);
+      // The cursor goes behind the citation (into a text node, so that typing is not part of it).
+      const after = document.createTextNode('');
+      span.after(after);
+      placeCaret(after, false);
+    }
+    updateCitations(editor.root, doc.library, t);
+  });
+}
+
+function insertBibliography() {
+  if (editor.root.querySelector('[data-bibliography]')) {
+    refreshCitations(true);
+    return;
+  }
+  editor.edit(() => {
+    const p = document.createElement('p');
+    p.dataset.bibliography = '1';
+    const r = editor.range() || editor.lastRange;
+    let block = r ? editor.blockOf(r.startContainer) : null;
+    while (block && block.parentElement !== editor.root) block = block.parentElement;
+    if (block) block.before(p);
+    else editor.root.append(p);
+    updateCitations(editor.root, doc.library, t);
+  });
 }
 
 function insertToc() {
@@ -1669,6 +1774,7 @@ function newDocument() {
   doc.format = settings.defaultFormat === 'html' ? 'html' : settings.defaultFormat === 'txtp' ? 'txtp' : 'wsd';
   doc.styles = new StyleSet();
   doc.extras = [];
+  doc.library = new Library();
   comments.clear();
   doc.lineEnding = null;
   view.page = defaultPage();
@@ -1726,7 +1832,7 @@ function extensionOf(p) {
 function documentState() {
   return {
     html: editor.html(), page: view.page, hf: view.hf, noteFormats: view.noteFormats, styles: doc.styles, extras: doc.extras,
-    comments: comments.used(editor.root),
+    comments: comments.used(editor.root), library: doc.library,
     lang: (settings.spellLanguages || [])[0] || language(),
   };
 }
@@ -1827,6 +1933,7 @@ async function loadFile(file) {
     doc.format = format;
     doc.styles = parsed.styles || new StyleSet();
     doc.extras = parsed.extras || [];
+    doc.library = parsed.library || new Library();
     doc.settingsModified = false;
     view.page = parsed.page || defaultPage();
     view.hf = parsed.hf || defaultHeaderFooter();
@@ -1945,6 +2052,9 @@ async function save(askForPath) {
     } else if (format === 'docx' || format === 'odt' || format === 'rtf') {
       const title = doc.name.replace(/\.[^.]+$/, '');
       const writer = { docx: writeDocx, odt: writeOdt, rtf: writeRtf }[format];
+      // These formats keep headers, footers and comments; the citations stay as text.
+      if (!state.library.isEmpty && !await warnLostFeatures(format.toUpperCase(),
+        { ...state, hf: defaultHeaderFooter(), comments: [] })) return false;
       data = await writer({ ...state, title });
     } else if (format === 'epub') {
       if (!await warnLostFeatures('EPUB', state)) return false;
@@ -1980,6 +2090,7 @@ async function warnLostFeatures(formatName, state) {
   const hf = state.hf;
   if (['header', 'footer'].some((p) => hf[p].primary || hf[p].first || hf[p].even)) lost.push(t('headers and footers'));
   if (state.comments.length) lost.push(t('comments'));
+  if (state.library && !state.library.isEmpty) lost.push(t('the sources of the citations'));
   if (!lost.length) return true;
   return confirm(t('Features will be lost'), t('The format "%1" cannot store the following parts of this document: %2.\nSave it anyway?', formatName, lost.join(', ')));
 }

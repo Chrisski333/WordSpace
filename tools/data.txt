@@ -698,3 +698,7 @@ Line %1, column %2|Zeile %1, Spalte %2|Ligne %1, colonne %2|Riga %1, colonna %2|
 Source code|Quellcode|Code source|Codice sorgente|Broncode|Código-fonte|Código fuente
 Ignore|Ignorieren|Ignorer|Ignora|Negeren|Ignorar|Ignorar
 One space|Ein Leerzeichen|Une espace|Uno spazio|Eén spatie|Um espaço|Un espacio
+Add, edit, import and export the sources of this document|Quellen dieses Dokuments hinzufügen, bearbeiten, importieren und exportieren|Ajouter, modifier, importer et exporter les sources de ce document|Aggiungi, modifica, importa ed esporta le fonti di questo documento|Bronnen van dit document toevoegen, bewerken, importeren en exporteren|Adicionar, editar, importar e exportar as fontes deste documento|Añadir, editar, importar y exportar las fuentes de este documento
+Cites one or more sources at the cursor|Zitiert eine oder mehrere Quellen an der Einfügemarke|Cite une ou plusieurs sources au curseur|Cita una o più fonti nella posizione del cursore|Citeert een of meer bronnen bij de cursor|Cita uma ou mais fontes no cursor|Cita una o varias fuentes en el cursor
+Inserts the list of the cited sources|Fügt die Liste der zitierten Quellen ein|Insère la liste des sources citées|Inserisce l'elenco delle fonti citate|Voegt de lijst met geciteerde bronnen in|Insere a lista das fontes citadas|Inserta la lista de las fuentes citadas
+No sources|Keine Quellen|Aucune source|Nessuna fonte|Geen bronnen|Nenhuma fonte|Ninguna fuente

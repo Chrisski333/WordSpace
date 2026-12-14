@@ -361,3 +361,21 @@ table.stats td:last-child { text-align: right; font-variant-numeric: tabular-num
   .tk-tag { color: #569cd6; }
   .tk-attribute, .tk-property, .tk-variable { color: #9cdcfe; }
 }
+
+/* Reference management (bibliography.js) */
+#editor span.ws-cite { background: rgba(0, 133, 58, .1); border-radius: 2px; cursor: default; }
+.bib-manager { display: flex; flex-direction: column; gap: 8px; min-width: min(680px, 88vw); }
+.bib-main { display: flex; gap: 10px; }
+.bib-list { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.bib-scroll { height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); }
+.bib-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.bib-table th { position: sticky; top: 0; background: var(--surface); text-align: left; font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.bib-table td { padding: 3px 6px; vertical-align: top; overflow: hidden; text-overflow: ellipsis; max-width: 260px; white-space: nowrap; }
+.bib-table tr.selected td { background: var(--pressed); }
+.bib-table tbody tr:hover td { background: var(--hover); }
+.bib-empty { color: var(--text-2); text-align: center; padding: 20px !important; }
+.bib-buttons { display: flex; flex-direction: column; gap: 6px; }
+.bib-buttons button { padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface-2); text-align: left; }
+.bib-buttons button:hover { background: var(--hover); }
+.bib-people { font: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px; resize: vertical; }
+.bib-source .field[hidden] { display: none; }

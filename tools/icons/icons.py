@@ -210,6 +210,18 @@ I['commentnext'] = BUBBLE + '<path d="M8.5 7l2.5 2.5-2.5 2.5" ' + A + '/>'
 I['commentreply'] = BUBBLE + '<path d="M12.5 11.5v-1a2 2 0 0 0-2-2H7.5M9.5 6.5l-2 2 2 2" ' + A + '/>'
 I['commentdone'] = BUBBLE + '<path d="M7 9.5l2 2 4-4" ' + A + '/>'
 I['commentreopen'] = BUBBLE + '<path d="M12.5 9.5a2.5 2.5 0 1 1-1-2M11.5 5.8v1.9h-1.9" ' + A + '/>'
+
+# Reference management (bibliography.js)
+I['sources'] = ('<rect x="3" y="3.5" width="3.5" height="13" rx=".5" fill="{bg}" stroke="{fg}" stroke-width="1.3"/>'
+                '<rect x="7.5" y="3.5" width="3.5" height="13" rx=".5" fill="{ac}" fill-opacity=".35" stroke="{ac}" stroke-width="1.3"/>'
+                '<path d="M12.6 5.2l3.2-.9 2.7 11.6-3.2.9z" fill="{bg}" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round"/>')
+I['citation'] = (lines([5, 9, 13], 3, 10) + '<path d="M3 17h7" ' + S + '/>'
+                 + '<path d="M12.5 9.5c0-2 .8-3.3 2.3-4M12.5 9.5h2v2.3h-2zM15.8 9.5c0-2 .8-3.3 2.3-4M15.8 9.5h2v2.3h-2z" fill="{ac}" stroke="{ac}" stroke-width="1.1" stroke-linejoin="round"/>')
+I['bibliography'] = (PAGE_PLAIN + '<path d="M7 5.5h6" ' + A + '/>' + lines([8.5, 11.5, 14.5], 7, 13)
+                     + '<path d="M8.3 10h4.7M8.3 13h4.7" stroke="{fg}" stroke-width=".9" stroke-linecap="round"/>')
+I['updatefields'] = ('<path d="M15.5 8a6 6 0 0 0-11-1.5" ' + A + '/><path d="M4.2 3.5v3.3h3.3" ' + A + '/>'
+                     '<path d="M4.5 12a6 6 0 0 0 11 1.5" ' + A + '/><path d="M15.8 16.5v-3.3h-3.3" ' + A + '/>')
+
 I['readaloud'] = ('<path d="M3 8h3l4-3.5v11L6 12H3z" fill="{bg}" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round"/>'
                   '<path d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5.5a6.3 6.3 0 0 1 0 9" ' + A + '/>')
 # ---- proofing

@@ -55,6 +55,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Suchen und Ersetzen (Groß-/Kleinschreibung beachten, alle ersetzen) | umgesetzt |
 | Seite einrichten: A4, A3, A5, Letter, Legal, individuell; Hoch-/Querformat; Ränder | umgesetzt |
 | Rechtschreibprüfung beim Tippen mit Vorschlägen im Kontextmenü (Wörterbücher von Chromium, Sprache in den Einstellungen) | umgesetzt |
+| Literaturverwaltung: Quellen verwalten (Buch, Artikel, Kapitel, Webseite, …), Import/Export BibTeX und RIS, Zitate (Autor–Jahr oder Nummern, mit Seitenangabe; Doppelklick bearbeitet), Literaturverzeichnis; gespeichert in .wsd/.txtp (kompatibel mit TextPAD) | umgesetzt |
 | Grammatikprüfung beim Tippen (blau markiert): doppelte Wörter, mehrere Leerzeichen, Leerzeichen vor bzw. fehlend nach Satzzeichen, Kleinbuchstabe am Satzanfang, Klammern ohne Gegenstück; Korrektur und „Ignorieren“ im Kontextmenü | umgesetzt |
 | Vorlesen (Sprachausgabe des Systems), Wörter zählen | umgesetzt |
 | Dateiformate: WordSpace-Dokument `.wsd` (XML), TextPAD-Dokument `.txtp` (lesen und schreiben; Teile, die WordSpace noch nicht kennt, z. B. Quellen und Medien, bleiben beim Speichern erhalten), HTML, Text (UTF-8/UTF-16, Windows-1252) | umgesetzt |
@@ -74,7 +75,7 @@ Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
 
 - DOC: Bilder, Kopf- und Fußzeilen beim Lesen
 - DOCX/ODT: Änderungsverfolgung, Textfelder, Textspalten; bei DOCX schwebende Bilder beim Speichern
-- Literaturverwaltung (Quellen, Zitate, BibTeX/RIS), Audio und Video im Dokument
+- Audio und Video im Dokument
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
 - Textspalten
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)

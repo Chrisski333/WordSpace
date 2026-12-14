@@ -18,6 +18,7 @@
 //
 // Lengths of paragraphs are CSS pixels (96 per inch), font sizes points, page sizes millimetres.
 
+import { libraryFromElement, libraryToXml } from '../bibliography.js';
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
 import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
@@ -88,7 +89,8 @@ export function parseTxtp(text) {
           done: c.getAttribute('done') === '1', parent: c.getAttribute('parent') || 0, text: c.textContent,
         }));
         break;
-      case 'library': case 'media':
+      case 'library': result.library = libraryFromElement(child); break;
+      case 'media':
         // Not edited by this version: written back unchanged.
         result.extras.push(new XMLSerializer().serializeToString(child));
         break;
@@ -526,7 +528,9 @@ export async function writeTxtp(doc, rootName, appVersion) {
     w.close('styles');
   }
   // the library and media belong before the body, the others after it
-  for (const extra of doc.extras || []) if (/^<(library|media)\b/.test(extra)) w.raw(extra);
+  if (doc.library && (!doc.library.isEmpty || doc.library.style !== 'author-year')) w.raw(libraryToXml(doc.library));
+  else for (const extra of doc.extras || []) if (/^<library\b/.test(extra)) w.raw(extra);
+  for (const extra of doc.extras || []) if (/^<media\b/.test(extra)) w.raw(extra);
   const holder = document.createElement('div');
   holder.append(sanitizeFragment(doc.html));
   // The notes are numbered in the order of the text; the marks refer to them by number.
