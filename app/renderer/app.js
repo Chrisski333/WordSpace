@@ -12,6 +12,7 @@ import { Ribbon, matchesShortcut } from './ribbon.js';
 import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
+import { exportTable as exportSheet } from './formats/sheet.js';
 import { parseDocx } from './formats/docx-read.js';
 import { writeDocx } from './formats/docx-write.js';
 import { parseOdt } from './formats/odt-read.js';
@@ -1167,9 +1168,16 @@ async function borderWidth() {
 async function exportTable() {
   const cell = editor.currentCell();
   if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
-  const path = await ws.saveDialog('table.csv', [{ name: 'CSV', extensions: ['csv'] }]);
+  const path = await ws.saveDialog('table.xlsx', [
+    { name: t('Excel workbook'), extensions: ['xlsx'] },
+    { name: t('OpenDocument spreadsheet'), extensions: ['ods'] },
+    { name: t('Excel 97-2003 workbook'), extensions: ['xls'] },
+    { name: t('CSV file'), extensions: ['csv'] },
+  ]);
   if (!path) return;
-  await ws.writeFile(path, tables.tableToCsv(cell.closest('table')), false);
+  const extension = (/\.([^.\\/]+)$/.exec(path)?.[1] || 'csv').toLowerCase();
+  const data = await exportSheet(cell.closest('table'), extension);
+  await ws.writeFile(path, data, false);
   toast(t('Table exported'));
 }
 

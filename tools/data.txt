@@ -680,3 +680,7 @@ This file format is not supported yet: %1|Dieses Dateiformat wird noch nicht unt
 Word count|Wörter zählen|Statistiques|Conteggio parole|Woorden tellen|Contar palavras|Contar palabras
 E-book (.epub)|E-Book (.epub)|Livre numérique (.epub)|E-book (.epub)|E-book (.epub)|Livro eletrónico (.epub)|Libro electrónico (.epub)
 Word 97-2003 document (.doc)|Word-97-2003-Dokument (.doc)|Document Word 97-2003 (.doc)|Documento Word 97-2003 (.doc)|Word 97-2003-document (.doc)|Documento do Word 97-2003 (.doc)|Documento de Word 97-2003 (.doc)
+CSV file|CSV-Datei|Fichier CSV|File CSV|CSV-bestand|Ficheiro CSV|Archivo CSV
+Excel workbook|Excel-Arbeitsmappe|Classeur Excel|Cartella di lavoro Excel|Excel-werkmap|Livro do Excel|Libro de Excel
+Excel 97-2003 workbook|Excel-97-2003-Arbeitsmappe|Classeur Excel 97-2003|Cartella di lavoro Excel 97-2003|Excel 97-2003-werkmap|Livro do Excel 97-2003|Libro de Excel 97-2003
+OpenDocument spreadsheet|OpenDocument-Tabelle|Feuille de calcul OpenDocument|Foglio di calcolo OpenDocument|OpenDocument-spreadsheet|Folha de cálculo OpenDocument|Hoja de cálculo OpenDocument

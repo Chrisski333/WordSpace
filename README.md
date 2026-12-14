@@ -48,7 +48,7 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Absatzformat: Ausrichtung, Zeilenabstand, Abstand vor/nach, Einzüge | umgesetzt |
 | Listen: Aufzählung, Nummerierung, mehrstufige Listen (1. / 1.1. / 1.1.1., 1. / a. / i., I. / A. / 1. und Aufzählungszeichen), Ebene mit Tab/Umschalt+Tab, automatische Listen beim Tippen („1. “, „- “) | umgesetzt |
 | Formatvorlagen: *Standard*, *Überschrift 1–6* und eigene Vorlagen; erstellen, ändern, löschen | umgesetzt |
-| Tabellen: einfügen (Raster), Zeilen/Spalten einfügen und löschen, Zellen verbinden und teilen, Spaltenbreite, Zeilenhöhe, Zellfarbe, Rahmen, vertikale Ausrichtung, Kopfzeile wiederholen, Export als CSV | umgesetzt |
+| Tabellen: einfügen (Raster), Zeilen/Spalten einfügen und löschen, Zellen verbinden und teilen, Spaltenbreite, Zeilenhöhe, Zellfarbe, Rahmen, vertikale Ausrichtung, Kopfzeile wiederholen, Export als XLSX, ODS, XLS (Excel 97–2003) und CSV mit Zahlen, verbundenen Zellen, Zellfarben und fetter Kopfzeile | umgesetzt |
 | Bilder: einfügen, Größe, drehen, spiegeln, zuschneiden, Textumfluss; Formen (Rechteck, Ellipse, Dreieck, Raute, Stern, Pfeil) als Bild | umgesetzt |
 | Links, Inhaltsverzeichnis aus den Überschriften (erneut ausführen aktualisiert es) | umgesetzt |
 | Fuß- und Endnoten: einfügen (Strg+Alt+F / Strg+Alt+D), automatische Nummerierung (1, I, a, A oder Symbole), Bearbeiten direkt auf der Seite (Klick auf die Marke; Esc oder Klick auf die Nummer springt zurück); Fußnoten am Ende ihrer Seite, Endnoten nach dem Text – am Bildschirm, im Druck und im PDF gleich | umgesetzt (in `.wsd`/`.txtp`; HTML und Text hängen die Noten an den Text an) |
@@ -75,7 +75,6 @@ Aus TextPAD noch nicht übernommen (folgt in den nächsten Etappen):
   (in `.txtp`-Dateien bleiben sie erhalten, werden aber noch nicht angezeigt)
 - Codeansicht, Textspalten, OpenType-Funktionen der Typografie
 - Eigener PDF-Leser und -Editor sowie PDF/A und frei wählbare PDF-Versionen (Umstellung des C++-Codes aus TextPAD)
-- Tabellen-Export als XLSX, XLS und ODS
 - Grammatikregeln, Diktieren
 - Signierte Installationspakete
 

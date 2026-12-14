@@ -298,20 +298,3 @@ export function toggleHeaderRows(cell) {
   else table.prepend(head);
   return true;
 }
-
-// The table as CSV (RFC 4180, separator ";" for the spreadsheet programs of most languages).
-export function tableToCsv(table, separator = ';') {
-  const grid = tableGrid(table);
-  const lines = [];
-  for (let r = 0; r < grid.rows; r++) {
-    const fields = [];
-    for (let c = 0; c < grid.columns; c++) {
-      const owner = grid.taken[r][c];
-      const entry = owner && grid.cells.find((e) => e.cell === owner);
-      const text = owner && entry.row === r && entry.column === c ? owner.innerText.trim() : '';
-      fields.push(/[";\n,]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
-    }
-    lines.push(fields.join(separator));
-  }
-  return '﻿' + lines.join('\r\n') + '\r\n';
-}
