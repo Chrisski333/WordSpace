@@ -89,6 +89,19 @@ function copyNode(node, parent, depth) {
   if (tag === 'AUDIO' || tag === 'VIDEO') return;  // media come only from WordSpace's own format
   const classes = node.getAttribute('class') || '';
   if (/\bws-notes-list\b/.test(classes)) return;  // the list of notes of an exported HTML file
+  // A section with text columns (columns.js) stays a container, at the top level only.
+  const section = tag === 'DIV' && depth === 0 && /\bws-columns\b/.test(classes) && noteDepth === 0;
+  if (section) {
+    const element = document.createElement('div');
+    copyAttributes(node, element, tag, noteDepth);
+    element.className = 'ws-columns';
+    const inner = document.createDocumentFragment();
+    for (const child of [...node.childNodes]) copyNode(child, inner, depth + 1);
+    wrapLooseInline(inner);
+    element.append(inner);
+    if (element.firstChild) parent.append(element);
+    return;
+  }
   if (AS_PARAGRAPH.has(tag)) tag = hasBlockContent(node) ? null : 'P';
   else if (INLINE_RENAME[tag]) tag = INLINE_RENAME[tag];
   if (tag === null) {

@@ -387,3 +387,8 @@ table.stats td:last-child { text-align: right; font-variant-numeric: tabular-num
 .media-player video { width: 100%; display: block; background: #000; border-radius: 4px; }
 .media-close { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0; border-radius: 4px; background: none; font-size: 16px; line-height: 1; color: var(--text); }
 .media-close:hover { background: var(--hover); }
+
+/* Text columns (columns.js): in the page layout every page of a section is one row of columns. */
+#editor .ws-columns { margin: 0; padding: 0; }
+#editor .ws-columns > :first-child { margin-top: 0; }
+body[data-view="print"] #editor .ws-columns, body[data-view="outline"] #editor .ws-columns { column-height: var(--ws-col-height); column-wrap: wrap; row-gap: var(--ws-col-row-gap); }

@@ -11,6 +11,7 @@ import { CONTENT_CSS } from './content-css.js';
 import { PAGE_GAP, pageSizeMm } from './pages.js';
 import { escapeHtml } from './ui.js';
 import { noteLabels } from './notes.js';
+import { isSection } from './columns.js';
 
 const HF_FONT = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif';
 
@@ -28,6 +29,25 @@ export function printHtml(view, doc, title) {
     const unit = m.el;
     // a few pixels of tolerance: margins are rounded by the layout
     const page = clampPage(Math.floor((m.finalTop + 3) / step));
+    if (isSection(unit)) {
+      // One row of the columns per page: the whole section, moved up and cut to the row.
+      const rows = Math.max(1, Math.ceil((m.finalBottom - m.finalTop - 1) / step));
+      for (let r = 0; r < rows; r++) {
+        const section = labelledClone(unit, labels);
+        section.style.columnHeight = `${g.contentH}px`;
+        section.style.columnWrap = 'wrap';
+        section.style.rowGap = `${step - g.contentH}px`;
+        section.style.marginTop = `${-r * step}px`;
+        cleanPart(section, false);
+        section.style.marginTop = `${-r * step}px`;
+        const part = document.createElement('div');
+        part.style.height = `${g.contentH}px`;
+        part.style.overflow = 'hidden';
+        part.append(section);
+        pages[clampPage(page + r)].body.push({ part, unit, continued: r > 0 });
+      }
+      continue;
+    }
     const labelled = labelledClone(unit, labels);
     const parts = splitAtSpacers(labelled);
     parts.forEach((part, k) => {

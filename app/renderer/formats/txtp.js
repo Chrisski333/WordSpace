@@ -20,6 +20,7 @@
 
 import { libraryFromElement, libraryToXml } from '../bibliography.js';
 import { MediaStore } from '../media.js';
+import { flattenSections, groupSections } from '../columns.js';
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
 import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
@@ -81,7 +82,14 @@ export function parseTxtp(text) {
     switch (child.nodeName) {
       case 'page': result.page = parsePage(child); break;
       case 'styles': parseStyles(child, result.styles); break;
-      case 'body': result.html = containerHtml(child, 0); break;
+      case 'body': {
+        // TextPAD marks the first paragraph of a section with columns; WordSpace wraps the section.
+        const body = document.createElement('div');
+        body.innerHTML = containerHtml(child, 0);
+        groupSections(body);
+        result.html = body.innerHTML;
+        break;
+      }
       case 'headerfooter': result.hf = parseHeaderFooter(child); break;
       case 'notes': notes = parseNotes(child, result.noteFormats); break;
       case 'comments':
@@ -534,6 +542,7 @@ export async function writeTxtp(doc, rootName, appVersion) {
   }
   const holder = document.createElement('div');
   holder.append(sanitizeFragment(doc.html));
+  flattenSections(holder);
   // The notes are numbered in the order of the text; the marks refer to them by number.
   const noteList = { foot: [], end: [] };
   for (const mark of holder.querySelectorAll('sup.ws-note')) {

@@ -10,6 +10,7 @@
 // The file is never trusted: the nesting depth, the number of elements and the size of the
 // pictures are limited, links are checked by the sanitizer, and nothing is loaded from outside.
 
+import { columnsFromDocx, wrapSections } from '../columns.js';
 import { featuresToCss } from '../typography.js';
 import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
@@ -381,7 +382,9 @@ class DocxReader {
     const body = child(root, 'body');
     if (!body) throw new FormatError(t('The Word document is damaged or uses unsupported features.'));
     const holder = document_createElement('div');
+    this.sectionEnds = [];
     await this.blocks(body, holder, 0, { main: true });
+    this.wrapSections(holder, child(child(body, 'sectPr'), 'cols'));
 
     // page setup, headers and footers: the last section
     const sectPr = child(body, 'sectPr') || [...body.getElementsByTagNameNS('*', 'sectPr')].pop();
@@ -566,6 +569,16 @@ class DocxReader {
             out.append(element);
           }
         });
+        // The end of a section (its properties are in the last paragraph): text columns.
+        const sectEnd = context.main && depth === 0 ? child(child(node, 'pPr'), 'sectPr') : null;
+        if (sectEnd) {
+          closeLists();
+          // The empty paragraph that only carries the section break is not part of the text.
+          const last = out.lastChild;
+          const empty = last?.nodeName === 'P' && !last.textContent.trim() && !last.querySelector('img, sup, br + *');
+          if (empty && !children(node, 'r').length) last.remove();
+          this.sectionEnds.push({ last: out.lastChild, cols: child(sectEnd, 'cols') });
+        }
       } else if (name === 'tbl') {
         closeLists();
         const table = await this.table(node, depth, context);
@@ -976,6 +989,14 @@ class DocxReader {
   }
 
   // ---- page setup ---------------------------------------------------------
+
+  // Sections with more than one column become containers (columns.js).
+  wrapSections(holder, lastCols) {
+    const attrOf = (e, name) => attr(e, name);
+    const ends = [...this.sectionEnds, { last: holder.lastChild, cols: lastCols }]
+      .map((e) => ({ last: e.last, def: columnsFromDocx(e.cols, attrOf) }));
+    wrapSections(holder, ends);
+  }
 
   pageSetup(sectPr) {
     const page = defaultPage();

@@ -14,6 +14,7 @@ import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
 import { Comments, CommentsPane, markSelection } from './comments.js';
 import { GrammarChecker } from './grammar.js';
+import { applyColumns, columnsDialog, equalColumns, isSection, narrowColumns, parseColumns, sectionOf } from './columns.js';
 import { Library, makeCite, markCitations, parseCite, updateDocument as updateCitations } from './bibliography.js';
 import { citationDialog, libraryDialog } from './bibliography-ui.js';
 import { AUDIO_EXTENSIONS, MAX_MEDIA_SIZE, MediaPlayer, MediaStore, VIDEO_EXTENSIONS, isVideoFile, posterOf } from './media.js';
@@ -487,6 +488,15 @@ function buildRibbon() {
         label: k === 'Letter' ? t('US Letter') : k === 'Legal' ? 'US Legal' : t(`DIN ${k}`), checked: view.page.size === k,
         run: () => setPage({ size: k }),
       })), { separator: true }, { label: t('Custom...'), run: () => pageSetup() }], icon: 'pagesize', label: t('Size') },
+      { menu: () => {
+        const current = currentColumns();
+        const same = (def) => def.count === current.count && def.widths.every((w, i) => Math.abs(w - current.widths[i]) < 0.1);
+        return [
+          [t('One'), equalColumns(1)], [t('Two'), equalColumns(2)], [t('Three'), equalColumns(3)], [t('Four'), equalColumns(4)],
+          [t('Left'), narrowColumns('left')], [t('Right'), narrowColumns('right')],
+        ].map(([label, def]) => ({ label, checked: same(def), run: () => setColumns(def, 'section') }))
+          .concat([{ separator: true }, { label: t('More columns...'), run: () => moreColumns() }]);
+      }, icon: 'columns', label: t('Columns') },
       'pageSetup',
     ] },
     { label: t('Paragraph'), items: [{ rows: [
@@ -1131,6 +1141,36 @@ async function insertLink() {
 }
 
 // ---------------------------------------------------------------------------
+// Text columns
+// ---------------------------------------------------------------------------
+
+function cursorNode() {
+  const r = editor.range() || editor.lastRange;
+  return r && editor.root.contains(r.startContainer) ? r.startContainer : null;
+}
+
+function currentColumns() {
+  const section = sectionOf(editor.root, cursorNode());
+  return section ? parseColumns(section.dataset.columns) : equalColumns(1);
+}
+
+function setColumns(def, scope, node = cursorNode()) {
+  if (!node) {
+    message(t('Columns'), t('Columns can only be set in the text of the document.'));
+    return;
+  }
+  editor.edit(() => applyColumns(editor.root, def, scope, node));
+  view.layoutNow();
+  if (scope === 'here' && def.count > 1) toast(t('The new columns start on a new page.'));
+}
+
+async function moreColumns() {
+  const node = cursorNode();
+  const result = await columnsDialog(currentColumns(), !!sectionOf(editor.root, node));
+  if (result) setColumns(result.def, result.scope, node);
+}
+
+// ---------------------------------------------------------------------------
 // Reference management
 // ---------------------------------------------------------------------------
 
@@ -1206,7 +1246,7 @@ function insertBibliography() {
     p.dataset.bibliography = '1';
     const r = editor.range() || editor.lastRange;
     let block = r ? editor.blockOf(r.startContainer) : null;
-    while (block && block.parentElement !== editor.root) block = block.parentElement;
+    while (block && block.parentElement !== editor.root && !isSection(block.parentElement)) block = block.parentElement;
     if (block) block.before(p);
     else editor.root.append(p);
     updateCitations(editor.root, doc.library, t);
@@ -1238,7 +1278,7 @@ function insertToc() {
     } else {
       const r = editor.range() || editor.lastRange;
       let block = r ? editor.blockOf(r.startContainer) : editor.root.firstElementChild;
-      while (block && block.parentElement !== editor.root) block = block.parentElement;
+      while (block && block.parentElement !== editor.root && !isSection(block.parentElement)) block = block.parentElement;
       if (block) block.before(fragment);
       else editor.root.prepend(fragment);
     }

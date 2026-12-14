@@ -12,6 +12,7 @@
 // Headers and footers are drawn into the margins of every sheet, with {PAGE} and {PAGES}
 // replaced by the page number and the number of pages.
 
+import { isSection, styleSections } from './columns.js';
 import { el } from './ui.js';
 import { formatNumber } from './numbering.js';
 import { defaultNoteFormats, kindOf, noteLabels, noteMarks } from './notes.js';
@@ -132,9 +133,14 @@ export class PageView extends EventTarget {
       root.style.left = g.ml + 'px';
       root.style.top = g.mt + 'px';
       this.canvas.style.width = g.W + 'px';
+      // Every page of a section with columns is one row of its columns.
+      styleSections(root);
+      root.style.setProperty('--ws-col-height', `${g.contentH}px`);
+      root.style.setProperty('--ws-col-row-gap', `${g.H + PAGE_GAP - g.contentH}px`);
       this.paginate(g);
     } else {
       this.clearHelpers();
+      styleSections(root);
       root.style.width = '';
       root.style.left = '';
       root.style.top = '';
@@ -339,7 +345,8 @@ export class PageView extends EventTarget {
       const top = m.top + S;
       const bottom = m.bottom + S;
       const page = Math.floor(top / step);
-      const breakBefore = i > 0 && (forceNext || u.style.breakBefore === 'page' || u.style.pageBreakBefore === 'always');
+      // A section with columns starts on a new page, and so does the text after it.
+      const breakBefore = i > 0 && (forceNext || isSection(u) || u.style.breakBefore === 'page' || u.style.pageBreakBefore === 'always');
       forceNext = false;
       let d = 0;       // added to the top margin of the unit
       let extra = 0;   // added inside the unit (spacers)
@@ -395,6 +402,13 @@ export class PageView extends EventTarget {
       if (u.nodeName === 'HR' && u.classList.contains('ws-page-break')) forceNext = true;
       if (u.style.breakAfter === 'page' || u.style.pageBreakAfter === 'always') forceNext = true;
       if (/^H[1-6]$/.test(u.nodeName)) headings.push({ el: u, page: Math.floor(m.finalTop / step) });
+      if (isSection(u)) {
+        forceNext = true;
+        for (const h of u.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+          const top = (h.getBoundingClientRect().top - base.top) / z + S;
+          headings.push({ el: h, page: Math.max(0, Math.floor((top + 3) / step)) });
+        }
+      }
     }
     const last = measured.length ? measured[measured.length - 1].finalBottom : 0;
     return { pushes, spacers, notePages, headings, last };

@@ -10,6 +10,7 @@
 // The file is never trusted: the nesting depth, the number of elements, repeated rows and
 // columns and the size of pictures are limited; nothing is loaded from outside.
 
+import { columnsFromOdt, columnsToString } from '../columns.js';
 import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
 import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
@@ -432,6 +433,22 @@ class OdtReader {
           break;
         case 'section': case 'index-body': case 'deletion': case 'change-start':
           if (node.localName === 'deletion') break;
+          if (node.localName === 'section' && depth === 0 && context.main) {
+            // A section with text columns becomes a container (columns.js).
+            const name = attr(node, 'style-name');
+            const style = this.automatic.get(`section:${name}`) || this.styles.get(`section:${name}`);
+            const props = style ? child(style.raw, 'section-properties') : null;
+            const def = columnsFromOdt(child(props, 'columns'), (e, n) => attr(e, n));
+            if (def) {
+              def.balance = attr(props, 'dont-balance-text-columns') !== 'true';
+              const div = el('div');
+              div.className = 'ws-columns';
+              div.dataset.columns = columnsToString(def);
+              await this.blocks(node, div, 0, context);
+              if (div.firstChild) out.append(div);
+              break;
+            }
+          }
           await this.blocks(node, out, depth + 1, context);
           break;
         case 'table-of-content': case 'alphabetical-index': case 'illustration-index': case 'table-index':

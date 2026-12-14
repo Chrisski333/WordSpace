@@ -705,3 +705,4 @@ No sources|Keine Quellen|Aucune source|Nessuna fonte|Geen bronnen|Nenhuma fonte|
 Media|Medien|Médias|Media|Media|Multimédia|Multimedia
 Play|Abspielen|Lire|Riproduci|Afspelen|Reproduzir|Reproducir
 The file is too large.|Die Datei ist zu groß.|Le fichier est trop volumineux.|Il file è troppo grande.|Het bestand is te groot.|O ficheiro é demasiado grande.|El archivo es demasiado grande.
+This section|Diesen Abschnitt|Cette section|Questa sezione|Deze sectie|Esta secção|Esta sección

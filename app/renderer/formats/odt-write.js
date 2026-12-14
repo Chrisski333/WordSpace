@@ -7,6 +7,7 @@
 // automatic styles (P1, T1, ...); the paragraph styles become named styles in styles.xml. The
 // master page carries the page layout and the headers and footers (page numbers as fields).
 
+import { isSection, odtSectionProps, parseColumns } from '../columns.js';
 import { ZipWriter } from './zip.js';
 import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { mergeFormat, points } from './docx-write.js';
@@ -225,7 +226,14 @@ class OdtWriter {
         if (node.classList.contains('ws-page-break') && !context.inNote) pendingBreak = true;
         continue;
       }
-      if (tag === 'UL' || tag === 'OL') {
+      if (isSection(node) && depth === 0 && !context.inNote) {
+        // A section with text columns.
+        const def = parseColumns(node.dataset.columns);
+        const style = this.auto('section', 'Sect', odtSectionProps(def));
+        this.sectionCount = (this.sectionCount || 0) + 1;
+        out += `<text:section text:style-name="${style}" text:name="Section${this.sectionCount}">` +
+          `${await this.blocks(node, 0, context)}</text:section>`;
+      } else if (tag === 'UL' || tag === 'OL') {
         out += await this.list(node, depth, context, pendingBreak);
       } else if (tag === 'TABLE') {
         out += await this.table(node, depth, context, pendingBreak);

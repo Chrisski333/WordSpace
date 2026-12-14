@@ -7,6 +7,7 @@
 // as PNG in word/media. Footnotes, endnotes, headers and footers (with PAGE and NUMPAGES fields),
 // the page setup and the paragraph styles are written as well.
 
+import { docxCols, sectionGroups } from '../columns.js';
 import { cssToFeatures, ligatureChoice } from '../typography.js';
 import { ZipWriter } from './zip.js';
 import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
@@ -528,7 +529,16 @@ class DocxWriter {
     const holder = document.createElement('div');
     holder.append(sanitizeFragment(doc.html));
     this.prepareComments(holder);
-    let body = await this.blocks(holder, 0, {});
+    // Sections with columns: Word stores a section's properties at its end (a paragraph with
+    // <w:sectPr>; the last section in the body). Written below, when the headers are known.
+    const groups = sectionGroups(holder);
+    let body = '';
+    for (let i = 0; i < groups.length; i++) {
+      const part = document.createElement('div');
+      part.append(...groups[i].nodes);
+      body += await this.blocks(part, 0, {});
+      if (i < groups.length - 1) body += `<w:p><w:pPr>\u0000SECT${i}\u0000</w:pPr></w:p>`;
+    }
     const commentParts = this.commentsXml();
     if (commentParts) {
       this.rel(`${REL}/comments`, 'comments.xml');
@@ -553,15 +563,17 @@ class DocxWriter {
     const [wMm, hMm] = pageSizeMm(doc.page);
     const m = doc.page.margins;
     const formats = doc.noteFormats || defaultNoteFormats();
-    const sect = `<w:sectPr>${refs}` +
+    const textWidth = (wMm - m.left - m.right) * MM_TWIPS;
+    const sect = (def) => `<w:sectPr>${refs}` +
       `<w:footnotePr><w:numFmt w:val="${NOTE_FORMATS[formats.foot] || 'decimal'}"/></w:footnotePr>` +
       `<w:endnotePr><w:numFmt w:val="${NOTE_FORMATS[formats.end] || 'upperRoman'}"/></w:endnotePr>` +
       `<w:pgSz w:w="${Math.round(wMm * MM_TWIPS)}" w:h="${Math.round(hMm * MM_TWIPS)}"${doc.page.orientation === 'landscape' ? ' w:orient="landscape"' : ''}/>` +
       `<w:pgMar w:top="${Math.round(m.top * MM_TWIPS)}" w:right="${Math.round(m.right * MM_TWIPS)}" w:bottom="${Math.round(m.bottom * MM_TWIPS)}" ` +
       `w:left="${Math.round(m.left * MM_TWIPS)}" w:header="708" w:footer="708" w:gutter="0"/>` +
       `<w:pgNumType w:fmt="${PAGE_FORMATS[hf.numberFormat] || 'decimal'}"${hf.firstNumber !== 1 ? ` w:start="${hf.firstNumber}"` : ''}/>` +
-      `<w:cols w:space="708"/>${hf.differentFirstPage ? '<w:titlePg/>' : ''}</w:sectPr>`;
-    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NS}><w:body>${body}${sect}</w:body></w:document>`;
+      `${docxCols(def, textWidth)}${hf.differentFirstPage ? '<w:titlePg/>' : ''}</w:sectPr>`;
+    body = body.replace(/\u0000SECT(\d+)\u0000/g, (_, i) => sect(groups[Number(i)].def));
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document ${NS}><w:body>${body}${sect(groups[groups.length - 1].def)}</w:body></w:document>`;
 
     const footnotes = await this.notesXml('foot');
     const endnotes = await this.notesXml('end');

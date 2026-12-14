@@ -16,6 +16,7 @@ import { sanitizeFragment } from '../sanitize.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
 import { FormatError } from './txtp.js';
 import { t } from '../i18n.js';
+import { equalColumns, wrapSections } from '../columns.js';
 
 const MAX_GROUPS = 4000;
 const MAX_TOKENS = 50_000_000;
@@ -96,6 +97,8 @@ class RtfReader {
     this.stack = [];
     this.body = this.newTarget();
     this.target = this.body;
+    this.sectionEnds = [];
+    this.cols = { count: 1, gap: 12.5, separator: false };
     let started = false;
     while (this.pos < d.length) {
       if (++this.tokens > MAX_TOKENS) throw err();
@@ -360,7 +363,16 @@ class RtfReader {
       case 'par': this.endParagraph(); break;
       case 'line': this.inline(el('br')); break;
       case 'page': this.pageBreak(); break;
-      case 'sect': break;
+      case 'sect':
+        // The end of a section: its text columns (columns.js).
+        if (this.target === this.body) {
+          this.sectionEnds.push({ last: this.body.holder.lastChild, def: this.columnsDef() });
+        }
+        break;
+      case 'sectd': this.cols = { count: 1, gap: 12.5, separator: false }; break;
+      case 'cols': this.cols.count = Math.min(4, Math.max(1, param || 1)); break;
+      case 'colsx': this.cols.gap = Math.min(50, Math.max(0, (param || 0) * TWIP_MM)); break;
+      case 'linebetcol': this.cols.separator = true; break;
       case 'tab': {
         const tab = el('span');
         tab.style.whiteSpace = 'pre';
@@ -1116,6 +1128,15 @@ class RtfReader {
     return span.getAttribute('style') ? span : null;
   }
 
+  columnsDef() {
+    if (this.cols.count <= 1) return null;
+    const def = equalColumns(this.cols.count);
+    def.gap = this.cols.gap;
+    def.separator = this.cols.separator;
+    def.balance = false;
+    return def;
+  }
+
   result() {
     // page size
     if (this.pageWidth && this.pageHeight) {
@@ -1131,6 +1152,8 @@ class RtfReader {
         this.page.height = h;
       }
     }
+    // sections with columns
+    wrapSections(this.body.holder, [...this.sectionEnds, { last: this.body.holder.lastChild, def: this.columnsDef() }]);
     // the normal style from \s0
     const normal = this.styles.get(0);
     if (normal) this.setStyle('normal', normal);
