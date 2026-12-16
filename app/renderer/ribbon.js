@@ -55,6 +55,19 @@ export class Ribbon {
     return node;
   }
 
+  // A small button for a command with an arrow beside it that opens a menu (bullets, numbers).
+  splitButton(id, items) {
+    const command = this.command(id);
+    const main = this.button(id, 'small');
+    const arrow = el('button', {
+      type: 'button', class: 'rb-button rb-small rb-split-arrow', title: command.label, 'aria-label': `${command.label} ▾`,
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => popupMenu(node, items()),
+    }, '▾');
+    const node = el('span', { class: 'rb-split', 'data-command': id }, main, arrow);
+    return node;
+  }
+
   // A large button that opens a menu. items: function returning popup menu items.
   menuButton(iconName, label, items, large = true) {
     const node = el('button', {

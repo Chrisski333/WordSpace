@@ -13,6 +13,7 @@ import { ZipWriter } from './zip.js';
 import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { DOCX_FORMATS, definitionOf } from '../lists.js';
 import { defaultNoteFormats, kindOf } from '../notes.js';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
@@ -28,13 +29,8 @@ const PX_TWIPS = 15;
 const PX_EMU = 9525;
 const MAX_DEPTH = 20;
 
-const LIST_FORMATS = {
-  decimal: 'decimal', 'decimal-leading-zero': 'decimalZero', 'lower-alpha': 'lowerLetter', 'lower-latin': 'lowerLetter',
-  'upper-alpha': 'upperLetter', 'upper-latin': 'upperLetter', 'lower-roman': 'lowerRoman', 'upper-roman': 'upperRoman',
-};
 const NOTE_FORMATS = { arabic: 'decimal', roman: 'upperRoman', lower: 'lowerLetter', upper: 'upperLetter', symbols: 'chicago' };
 const PAGE_FORMATS = { arabic: 'decimal', roman: 'upperRoman', lowerRoman: 'lowerRoman', lower: 'lowerLetter', upper: 'upperLetter' };
-const BULLETS = ['•', 'o', '▪'];
 
 function esc(text) {
   return String(text).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
@@ -149,7 +145,9 @@ class DocxWriter {
     const right = points(s.marginRight);
     const first = points(s.textIndent);
     if (extra.numId) {
-      ind.push(`w:left="${720 * (extra.level + 1)}" w:hanging="360"`);
+      // the indents of the numbering definition
+    } else if (extra.indentOnly) {
+      ind.push(`w:left="${extra.indentOnly + Math.round((left || 0) * 20)}"`);
     } else {
       if (left) ind.push(`w:left="${Math.round(left * 20)}"`);
       if (first) ind.push(first < 0 ? `w:hanging="${Math.round(-first * 20)}"` : `w:firstLine="${Math.round(first * 20)}"`);
@@ -267,11 +265,17 @@ class DocxWriter {
   // ---- lists --------------------------------------------------------------
 
   async list(list, depth, context, pageBreak) {
-    const numId = this.numbering(list);
+    let numId = this.numbering(list);
     let out = '';
     const walk = async (element, level) => {
       for (const li of element.children) {
+        if (li.nodeName === 'UL' || li.nodeName === 'OL') {
+          await walk(li, Math.min(8, level + 1));
+          continue;
+        }
         if (li.nodeName !== 'LI') continue;
+        // an item with its own number: the list goes on with a numbering that starts there
+        if (li.hasAttribute('value')) numId = this.restartNumbering(numId, level, Number(li.getAttribute('value')));
         const paragraphs = [...li.children].filter((c) => /^(P|H[1-6]|DIV)$/.test(c.nodeName));
         if (paragraphs.length && paragraphs.length === [...li.childNodes].filter((n) => n.nodeType === 1 && !/^(UL|OL)$/.test(n.nodeName) || (n.nodeType === 3 && n.data.trim())).length) {
           for (const [i, p] of paragraphs.entries()) {
@@ -279,7 +283,20 @@ class DocxWriter {
             pageBreak = false;
           }
         } else {
-          out += `<w:p>${this.paragraphProps(li, { numId, level, pageBreakBefore: pageBreak, styleId: 'ListParagraph' })}${await this.inline(li, {}, context, 0)}</w:p>`;
+          // the text of the item, then its further paragraphs (without a number, at the indent)
+          const own = li.cloneNode(true);
+          const extra = [];
+          for (const c of [...own.children]) {
+            if (/^(UL|OL)$/.test(c.nodeName)) c.remove();
+            else if (/^(P|H[1-6]|DIV)$/.test(c.nodeName) && c.previousSibling) {
+              extra.push(c);
+              c.remove();
+            }
+          }
+          out += `<w:p>${this.paragraphProps(li, { numId, level, pageBreakBefore: pageBreak, styleId: 'ListParagraph' })}${await this.inline(own, {}, context, 0)}</w:p>`;
+          for (const p of extra) {
+            out += await this.paragraph(p, context, { indentOnly: this.listIndent(numId, level) });
+          }
           pageBreak = false;
         }
         for (const nested of li.children) {
@@ -291,49 +308,59 @@ class DocxWriter {
     return out;
   }
 
-  // A numbering definition for a list and its nested lists; every list counts from its start.
+  // A numbering for a list (Word's numbering definition with nine levels). Lists that continue
+  // the numbering of a list before them (data-continue) use its numbering.
   numbering(list) {
-    const levels = [];
-    const collect = (element, level) => {
-      if (level > 8) return;
-      if (!levels[level]) levels[level] = element;
-      for (const li of element.children) {
-        for (const nested of li.children) if (nested.nodeName === 'UL' || nested.nodeName === 'OL') collect(nested, level + 1);
-      }
-    };
-    collect(list, 0);
-    const legal = list.classList.contains('ml-legal');
-    const outline = list.classList.contains('ml-outline');
-    const classic = list.classList.contains('ml-classic');
-    const abstractId = this.abstracts.length + 1;
-    let xml = `<w:abstractNum w:abstractNumId="${abstractId}"><w:multiLevelType w:val="hybridMultilevel"/>`;
-    for (let level = 0; level < 9; level++) {
-      const element = levels[level] || levels[levels.length - 1] || list;
-      const ordered = element.nodeName === 'OL';
-      let type = element.style.listStyleType || (ordered ? 'decimal' : '');
-      if (outline) type = ['decimal', 'lower-alpha', 'lower-roman'][level % 3];
-      if (classic) type = ['upper-roman', 'upper-alpha', 'decimal', 'lower-alpha', 'lower-roman'][level % 5];
-      const start = level === 0 && ordered && list.hasAttribute('start') ? list.start : (levels[level]?.hasAttribute('start') ? levels[level].start : 1);
-      let format;
-      let text;
-      if (ordered || legal || outline || classic) {
-        format = LIST_FORMATS[type] || 'decimal';
-        text = legal ? Array.from({ length: level + 1 }, (_, i) => `%${i + 1}`).join('.') + '.' : `%${level + 1}.`;
-      } else {
-        format = 'bullet';
-        const bullet = element.dataset.bullet || (element.classList.contains('dash') ? '–' :
-          type === 'circle' ? 'o' : type === 'square' ? '▪' : BULLETS[level % 3]);
-        text = bullet;
-      }
-      const font = format === 'bullet' && text === 'o' ? '<w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/></w:rPr>' : '';
-      xml += `<w:lvl w:ilvl="${level}"><w:start w:val="${Math.max(0, start)}"/><w:numFmt w:val="${format}"/>` +
-        `<w:lvlText w:val="${esc(text)}"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (level + 1)}" w:hanging="360"/></w:pPr>${font}</w:lvl>`;
+    const levels = definitionOf(list);
+    const key = JSON.stringify(levels);
+    this.listKeys = this.listKeys || new Map();   // definition -> {abstractId, numId}
+    const known = this.listKeys.get(key);
+    if (known && list.hasAttribute('data-continue')) return known.numId;
+    let abstractId = known?.abstractId;
+    if (!abstractId) {
+      abstractId = this.abstracts.length + 1;
+      let xml = `<w:abstractNum w:abstractNumId="${abstractId}"><w:multiLevelType w:val="hybridMultilevel"/>`;
+      levels.forEach((l, level) => {
+        const hanging = Math.round((l.indent - l.pos) * 20);
+        const ind = hanging >= 0 ? `w:hanging="${hanging}"` : `w:firstLine="${-hanging}"`;
+        let rPr = '';
+        if (l.font) rPr += `<w:rFonts w:ascii="${esc(l.font)}" w:hAnsi="${esc(l.font)}" w:cs="${esc(l.font)}"${l.format === 'bullet' ? ' w:hint="default"' : ''}/>`;
+        if (l.bold) rPr += '<w:b/>';
+        if (l.color) rPr += `<w:color w:val="${l.color.slice(1).toUpperCase()}"/>`;
+        if (l.size) rPr += `<w:sz w:val="${Math.round(l.size * 2)}"/>`;
+        xml += `<w:lvl w:ilvl="${level}"><w:start w:val="${l.start}"/><w:numFmt w:val="${DOCX_FORMATS[l.format] || 'decimal'}"/>` +
+          `${l.legal ? '<w:isLgl/>' : ''}${l.follow !== 'tab' ? `<w:suff w:val="${l.follow}"/>` : ''}` +
+          `<w:lvlText w:val="${esc(l.text)}"/><w:lvlJc w:val="${l.align}"/>` +
+          `<w:pPr><w:ind w:left="${Math.round(l.indent * 20)}" ${ind}/></w:pPr>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:lvl>`;
+      });
+      xml += '</w:abstractNum>';
+      this.abstracts.push(xml);
     }
-    xml += '</w:abstractNum>';
-    this.abstracts.push(xml);
     const numId = this.nums.length + 1;
-    this.nums.push({ numId, abstractId });
+    const start = list.getAttribute('start');
+    const overrides = start !== null && !list.hasAttribute('data-continue') && Number(start) !== levels[0].start ? { 0: Number(start) } : null;
+    this.nums.push({ numId, abstractId, overrides });
+    this.listKeys.set(key, { abstractId, numId });
+    this.numLevels = this.numLevels || new Map();
+    this.numLevels.set(numId, levels);
     return numId;
+  }
+
+  // A numbering of the same definition that starts "level" at "value" (an item with value).
+  restartNumbering(numId, level, value) {
+    const n = this.nums.find((x) => x.numId === numId);
+    if (!n) return numId;
+    const id = this.nums.length + 1;
+    this.nums.push({ numId: id, abstractId: n.abstractId, overrides: { [level]: value } });
+    this.numLevels.set(id, this.numLevels.get(numId));
+    for (const [key, v] of this.listKeys) if (v.numId === numId) this.listKeys.set(key, { ...v, numId: id });
+    return id;
+  }
+
+  // The indent of the text of a list level (twips), for paragraphs without a number.
+  listIndent(numId, level) {
+    const l = this.numLevels?.get(numId)?.[level];
+    return l ? Math.round(l.indent * 20) : 720;
   }
 
   // ---- tables -------------------------------------------------------------
@@ -613,7 +640,8 @@ class DocxWriter {
     zip.add('word/styles.xml', stylesXml(doc.styles));
     zip.add('word/settings.xml', settingsXml(hf, formats));
     zip.add('word/numbering.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering ${NS}>${this.abstracts.join('')}` +
-      `${this.nums.map((n) => `<w:num w:numId="${n.numId}"><w:abstractNumId w:val="${n.abstractId}"/></w:num>`).join('')}</w:numbering>`);
+      `${this.nums.map((n) => `<w:num w:numId="${n.numId}"><w:abstractNumId w:val="${n.abstractId}"/>${Object.entries(n.overrides || {})
+        .map(([l, v]) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${v}"/></w:lvlOverride>`).join('')}</w:num>`).join('')}</w:numbering>`);
     zip.add('word/footnotes.xml', footnotes);
     zip.add('word/endnotes.xml', endnotes);
     zip.add('word/fontTable.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:fonts ${NS}/>`);

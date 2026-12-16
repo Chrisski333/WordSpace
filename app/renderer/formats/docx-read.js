@@ -16,6 +16,7 @@ import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
 import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { MAX_LEVELS, cleanLevel, defaultLevel, definitionToString, formatFromDocx, shiftDefinition } from '../lists.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
 import { FormatError } from './txtp.js';
 import { t } from '../i18n.js';
@@ -521,9 +522,24 @@ class DocxReader {
     for (const a of children(root, 'abstractNum')) {
       const levels = new Map();
       for (const lvl of children(a, 'lvl')) {
+        const rPr = child(lvl, 'rPr');
+        const ind = child(child(lvl, 'pPr'), 'ind');
+        const twip = (name) => num(attr(ind, name));
+        const left = twip('left') ?? twip('start');
+        const hanging = twip('hanging') ?? (twip('firstLine') !== null ? -twip('firstLine') : null);
+        const color = attr(child(rPr, 'color'), 'val');
+        const size = num(attr(child(rPr, 'sz'), 'val'));
         levels.set(num(attr(lvl, 'ilvl'), 0), {
           format: val(lvl, 'numFmt') || 'decimal', text: val(lvl, 'lvlText') || '', start: num(val(lvl, 'start'), 1),
-          font: attr(child(child(lvl, 'rPr'), 'rFonts'), 'ascii') || '',
+          font: attr(child(rPr, 'rFonts'), 'ascii') || attr(child(rPr, 'rFonts'), 'hAnsi') || '',
+          align: { center: 'center', right: 'right', end: 'right' }[val(lvl, 'lvlJc')] || 'left',
+          follow: { space: 'space', nothing: 'nothing' }[val(lvl, 'suff')] || 'tab',
+          legal: !!child(lvl, 'isLgl'),
+          bold: !!child(rPr, 'b') && attr(child(rPr, 'b'), 'val') !== '0' && attr(child(rPr, 'b'), 'val') !== 'false',
+          color: color && /^[0-9a-f]{6}$/i.test(color) ? `#${color.toLowerCase()}` : '',
+          size: size ? size / 2 : 0,
+          indent: left !== null ? left / 20 : null,
+          hang: hanging !== null ? hanging / 20 : null,
         });
       }
       this.abstracts.set(attr(a, 'abstractNumId'), levels);
@@ -536,6 +552,23 @@ class DocxReader {
       }
       this.numbering.set(attr(n, 'numId'), { abstract: val(n, 'abstractNumId'), overrides });
     }
+  }
+
+  // The nine levels of a numbering as a list definition (lists.js).
+  listDefinition(numId) {
+    const n = this.numbering.get(numId);
+    const abstract = n ? this.abstracts.get(n.abstract) : null;
+    return Array.from({ length: MAX_LEVELS }, (_, level) => {
+      const lvl = abstract?.get(level);
+      const d = defaultLevel(level, !lvl || lvl.format === 'bullet');
+      if (!lvl) return d;
+      const format = formatFromDocx(lvl.format);
+      const indent = lvl.indent ?? d.indent;
+      return cleanLevel({
+        format, text: lvl.text, start: n.overrides.get(level) ?? lvl.start, align: lvl.align, follow: lvl.follow, legal: lvl.legal,
+        font: lvl.font, color: lvl.color, bold: lvl.bold, size: lvl.size, indent, pos: indent - (lvl.hang ?? (indent - d.pos >= 0 ? 18 : 0)),
+      }, level);
+    });
   }
 
   listLevel(numId, level) {
@@ -606,12 +639,21 @@ class DocxReader {
     let top = lists[lists.length - 1];
     if (!top || top.level < level) {
       const list = document_createElement(ordered ? 'ol' : 'ul');
+      if (!top) {
+        // the outermost list carries the numbering definition; a list of a numbering that was
+        // used before continues its numbers
+        const levels = shiftDefinition(this.listDefinition(props.numId), level);
+        list.dataset.list = definitionToString(levels);
+        this.listsSeen = this.listsSeen || new Set();
+        if (this.listsSeen.has(`${props.numId}:${level}`)) list.setAttribute('data-continue', '');
+        this.listsSeen.add(`${props.numId}:${level}`);
+      }
       if (ordered) {
         list.style.listStyleType = NUMBER_FORMATS[info.format] || 'decimal';
         const key = `${props.numId}:${level}`;
         const done = this.listCounters.get(key) || 0;
         const start = info.start + done;
-        if (start !== 1) list.setAttribute('start', String(start));
+        if (start !== 1 && !list.hasAttribute('data-continue') && !(top === undefined && start === info.start)) list.setAttribute('start', String(start));
       } else {
         const bullet = info.text;
         list.style.listStyleType = bullet === 'o' ? 'circle' : bullet === '▪' || bullet === '§' || bullet === '' ? 'square' :

@@ -15,6 +15,7 @@ import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
 import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { MAX_LEVELS, cleanLevel, defaultLevel, definitionToString } from '../lists.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
 import { FormatError } from './txtp.js';
 import { t } from '../i18n.js';
@@ -297,16 +298,28 @@ class OdtReader {
         const levels = new Map();
         for (const l of s.children) {
           const level = Math.max(1, Math.min(10, parseInt(attr(l, 'level') || '1', 10))) - 1;
+          // the position of the number and the text, and the format of the number
+          const props = child(l, 'list-level-properties');
+          const label = child(props, 'list-level-label-alignment');
+          const tp = child(l, 'text-properties');
+          const extra = {
+            margin: lengthPt(attr(label, 'margin-left')), textIndent: lengthPt(attr(label, 'text-indent')),
+            follow: { space: 'space', nothing: 'nothing' }[attr(label, 'label-followed-by')] || 'tab',
+            align: { end: 'right', right: 'right', center: 'center' }[attr(props, 'text-align')] || 'left',
+            font: attr(tp, 'font-family')?.replace(/["']/g, '') || attr(tp, 'font-name') || '',
+            bold: attr(tp, 'font-weight') === 'bold', color: /^#[0-9a-f]{6}$/i.test(attr(tp, 'color') || '') ? attr(tp, 'color') : '',
+          };
           if (l.localName === 'list-level-style-number') {
             const format = attr(l, 'num-format') || '';
             levels.set(level, {
               ordered: format !== '', format: NUM_FORMATS[format] || 'decimal', start: parseInt(attr(l, 'start-value') || '1', 10) || 1,
               display: parseInt(attr(l, 'display-levels') || '1', 10) || 1,
+              prefix: attr(l, 'num-prefix') || '', suffix: attr(l, 'num-suffix') ?? '', none: format === '', ...extra,
             });
           } else if (l.localName === 'list-level-style-bullet') {
-            levels.set(level, { ordered: false, bullet: attr(l, 'bullet-char') || '•' });
+            levels.set(level, { ordered: false, bullet: attr(l, 'bullet-char') || '•', ...extra });
           } else {
-            levels.set(level, { ordered: false, bullet: '•' });
+            levels.set(level, { ordered: false, bullet: '•', ...extra });
           }
         }
         this.listStyles.set(name, levels);
@@ -669,11 +682,32 @@ class OdtReader {
 
   // ---- lists --------------------------------------------------------------
 
+  // A list style as a list definition (lists.js).
+  listDefinition(styleLevels) {
+    return definitionToString(Array.from({ length: MAX_LEVELS }, (_, level) => {
+      const info = styleLevels.get(level);
+      const d = defaultLevel(level, !info || !info.ordered);
+      if (!info) return d;
+      const indent = info.margin ?? d.indent;
+      const pos = info.textIndent !== null && info.textIndent !== undefined ? indent + info.textIndent : d.pos;
+      const common = { start: info.start ?? 1, pos, indent, follow: info.follow, align: info.align, font: info.font, bold: info.bold, color: info.color };
+      if (!info.ordered && !info.none) return cleanLevel({ ...d, ...common, format: 'bullet', text: info.bullet }, level);
+      if (info.none) return cleanLevel({ ...d, ...common, format: 'none', text: `${info.prefix}${info.suffix}` }, level);
+      const shown = Math.max(1, Math.min(level + 1, info.display || 1));
+      const numbers = Array.from({ length: shown }, (_, i) => `%${level + 2 - shown + i}`).join('.');
+      return cleanLevel({ ...d, ...common, format: info.format, text: `${info.prefix}${numbers}${info.suffix}`, legal: false }, level);
+    }));
+  }
+
   async list(node, out, depth, context, level, inherited) {
     if (depth > MAX_DEPTH || level > 9) return;
     const styleName = attr(node, 'style-name') || inherited || this.listStyleOfFirstParagraph(node);
     const info = this.listStyles.get(styleName)?.get(level) || { ordered: false, bullet: '•' };
     const list = el(info.ordered ? 'ol' : 'ul');
+    if (level === 0 && this.listStyles.has(styleName)) {
+      list.dataset.list = this.listDefinition(this.listStyles.get(styleName));
+      if (attr(node, 'continue-numbering') === 'true' || attr(node, 'continue-list')) list.setAttribute('data-continue', '');
+    }
     if (info.ordered) {
       list.style.listStyleType = info.format;
       const key = `${styleName}:${level}`;
@@ -693,7 +727,7 @@ class OdtReader {
       if (item.localName !== 'list-item' && item.localName !== 'list-header') continue;
       const li = el('li');
       const startOverride = attr(item, 'start-value');
-      if (startOverride && !list.children.length && info.ordered) list.setAttribute('start', startOverride);
+      if (startOverride && /^\d{1,5}$/.test(startOverride) && info.ordered) li.setAttribute('value', startOverride);
       for (const c of item.children) {
         if (c.localName === 'p' || c.localName === 'h') {
           const [p] = (await this.paragraph(c, depth + 1, context, true)).filter((e) => e.nodeName !== 'HR');

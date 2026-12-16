@@ -330,7 +330,7 @@ Define new multilevel list|Neue Liste mit mehreren Ebenen definieren|Définir un
 Include numbers of higher levels (1.1)|Nummern der höheren Ebenen einbeziehen (1.1)|Inclure les numéros des niveaux supérieurs (1.1)|Includi i numeri dei livelli superiori (1.1)|Nummers van hogere niveaus opnemen (1.1)|Incluir números dos níveis superiores (1.1)|Incluir números de niveles superiores (1.1)
 Item|Eintrag|Élément|Voce|Item|Item|Elemento
 Level %1|Ebene %1|Niveau %1|Livello %1|Niveau %1|Nível %1|Nivel %1
-Number style:|Zahlenformat:|Style de numéro :|Stile numero:|Nummeringsstijl:|Estilo do número:|Estilo de número:
+Number style:|Zahlenformatvorlage:|Style de numéro :|Stile numero:|Nummeringsstijl:|Estilo do número:|Estilo de número:
 Start at:|Beginnen mit:|Commencer à :|Inizia da:|Beginnen bij:|Começar em:|Iniciar en:
 Text after:|Text danach:|Texte après :|Testo dopo:|Tekst erna:|Texto depois:|Texto después:
 Text before:|Text davor:|Texte avant :|Testo prima:|Tekst ervoor:|Texto antes:|Texto antes:
@@ -722,3 +722,34 @@ Gray 50%|Grau 50 %|Gris 50 %|Grigio 50%|Grijs 50%|Cinzento 50%|Gris 50 %
 Gray 25%|Grau 25 %|Gris 25 %|Grigio 25%|Grijs 25%|Cinzento 25%|Gris 25 %
 Black|Schwarz|Noir|Nero|Zwart|Preto|Negro
 No color|Keine Farbe|Aucune couleur|Nessun colore|Geen kleur|Sem cor|Sin color
+(none)|(ohne)|(aucun)|(nessuno)|(geen)|(nenhum)|(ninguno)
+Adjust list indents|Listeneinzug anpassen|Ajuster les retraits de liste|Regola rientri elenco|Lijstinspringingen aanpassen|Ajustar avanços da lista|Ajustar sangrías de lista
+Adjust list indents...|Listeneinzug anpassen...|Ajuster les retraits de liste...|Regola rientri elenco...|Lijstinspringingen aanpassen...|Ajustar avanços da lista...|Ajustar sangrías de lista...
+Aligned at:|Ausrichtung bei:|Aligné à :|Allineato a:|Uitgelijnd op:|Alinhado em:|Alineación:
+As the text|Wie der Text|Comme le texte|Come il testo|Als de tekst|Como o texto|Como el texto
+Bullet|Aufzählungszeichen|Puce|Punto elenco|Opsommingsteken|Marca|Viñeta
+Bullet library|Aufzählungszeichenbibliothek|Bibliothèque de puces|Raccolta punti elenco|Opsommingstekenbibliotheek|Biblioteca de marcas|Biblioteca de viñetas
+Change list level|Listenebene ändern|Changer le niveau de liste|Cambia livello elenco|Lijstniveau wijzigen|Alterar nível da lista|Cambiar nivel de lista
+Continue from previous list|Vorherige Liste fortsetzen|Continuer la liste précédente|Continua dall'elenco precedente|Vorige lijst voortzetten|Continuar a lista anterior|Continuar desde la lista anterior
+Define new bullet|Neues Aufzählungszeichen definieren|Définir une puce|Definisci nuovo punto elenco|Nieuw opsommingsteken definiëren|Definir nova marca|Definir nueva viñeta
+Define new bullet...|Neues Aufzählungszeichen definieren...|Définir une puce...|Definisci nuovo punto elenco...|Nieuw opsommingsteken definiëren...|Definir nova marca...|Definir nueva viñeta...
+Define new number format|Neues Zahlenformat definieren|Définir un format de numérotation|Definisci nuovo formato numero|Nieuwe getalnotatie definiëren|Definir novo formato de número|Definir nuevo formato de número
+Define new number format...|Neues Zahlenformat definieren...|Définir un format de numérotation...|Definisci nuovo formato numero...|Nieuwe getalnotatie definiëren...|Definir novo formato de número...|Definir nuevo formato de número...
+Follow number with:|Nummer gefolgt von:|Faire suivre le numéro de :|Dopo il numero:|Nummer gevolgd door:|Número seguido de:|Número seguido de:
+In the number format, %1 to %9 stand for the numbers of the levels; for a bullet, enter the symbol.|Im Zahlenformat stehen %1 bis %9 für die Nummern der Ebenen; bei einem Aufzählungszeichen das Symbol eingeben.|Dans le format, %1 à %9 représentent les numéros des niveaux ; pour une puce, saisissez le symbole.|Nel formato, da %1 a %9 indicano i numeri dei livelli; per un punto elenco inserire il simbolo.|In de notatie staan %1 tot %9 voor de nummers van de niveaus; voer voor een opsommingsteken het symbool in.|No formato, %1 a %9 representam os números dos níveis; para uma marca, introduza o símbolo.|En el formato, %1 a %9 representan los números de los niveles; para una viñeta, escriba el símbolo.
+Include level number from:|Ebenennummer einbeziehen von:|Inclure le numéro de niveau de :|Includi numero livello da:|Niveaunummer opnemen van:|Incluir número de nível de:|Incluir número de nivel de:
+Legal style numbering|Nummerierung im Rechtsstil|Numérotation de style juridique|Numerazione stile legale|Juridische nummering|Numeração de estilo legal|Numeración de estilo legal
+Level|Ebene|Niveau|Livello|Niveau|Nível|Nivel
+List library|Listenbibliothek|Bibliothèque de listes|Raccolta elenchi|Lijstbibliotheek|Biblioteca de listas|Biblioteca de listas
+Nothing|Nichts|Rien|Niente|Niets|Nada|Nada
+Number alignment:|Ausrichtung der Nummer:|Alignement du numéro :|Allineamento numero:|Uitlijning nummer:|Alinhamento do número:|Alineación del número:
+Number position:|Nummernposition:|Position du numéro :|Posizione numero:|Positie nummer:|Posição do número:|Posición del número:
+Numbering library|Nummerierungsbibliothek|Bibliothèque de numérotation|Raccolta numerazione|Nummeringsbibliotheek|Biblioteca de numeração|Biblioteca de numeración
+Restart at 1|Neu beginnen mit 1|Recommencer à 1|Riavvia da 1|Opnieuw beginnen bij 1|Reiniciar em 1|Reiniciar en 1
+Set value to:|Wert festlegen auf:|Définir la valeur à :|Imposta valore su:|Waarde instellen op:|Definir valor como:|Establecer valor en:
+Space|Leerzeichen|Espace|Spazio|Spatie|Espaço|Espacio
+Start new list|Neue Liste beginnen|Commencer une nouvelle liste|Inizia nuovo elenco|Nieuwe lijst beginnen|Iniciar nova lista|Iniciar nueva lista
+Tab character|Tabstoppzeichen|Caractère de tabulation|Carattere di tabulazione|Tabteken|Caráter de tabulação|Carácter de tabulación
+Text indent at:|Texteinzug bei:|Retrait du texte à :|Rientro testo a:|Tekstinspringing op:|Avanço do texto em:|Sangría de texto en:
+Text indent:|Texteinzug:|Retrait du texte :|Rientro testo:|Tekstinspringing:|Avanço do texto:|Sangría de texto:
+Formatting of the number:|Formatierung der Zahl:|Mise en forme du numéro :|Formattazione del numero:|Opmaak van het nummer:|Formatação do número:|Formato del número:

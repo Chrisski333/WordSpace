@@ -185,6 +185,7 @@ export function toast(text) {
 export function popupMenu(anchor, items) {
   closePopup();
   const previousRange = savedSelection();
+  menuRange = previousRange;
   const menu = el('div', { class: 'popup-menu', role: 'menu' });
   for (const item of items) {
     if (item.separator) {
@@ -241,6 +242,14 @@ function escape(event) {
     if (next) next.focus();
     event.preventDefault();
   }
+}
+
+// For buttons inside menus (element items): closes the menu, restores the selection, runs fn.
+let menuRange = null;
+export function runFromMenu(fn) {
+  closePopup();
+  restoreSelection(menuRange);
+  fn();
 }
 
 export function closePopup() {

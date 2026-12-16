@@ -12,6 +12,7 @@ import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { mergeFormat, points } from './docx-write.js';
 import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { definitionOf } from '../lists.js';
 import { defaultNoteFormats, kindOf } from '../notes.js';
 
 const MAX_DEPTH = 20;
@@ -20,7 +21,6 @@ const MM_TWIPS = 1440 / 25.4;
 const NFC = { decimal: 0, 'decimal-leading-zero': 22, 'upper-roman': 1, 'lower-roman': 2, 'upper-alpha': 3, 'upper-latin': 3, 'lower-alpha': 4, 'lower-latin': 4 };
 const PAGE_FORMATS = { arabic: '\\pgndec', roman: '\\pgnucrm', lowerRoman: '\\pgnlcrm', lower: '\\pgnlcltr', upper: '\\pgnucltr' };
 const NOTE_FORMATS = { arabic: 'ar', roman: 'ruc', lower: 'alc', upper: 'auc', symbols: 'chi' };
-const BULLETS = ['•', 'o', '▪'];
 
 // Text in RTF: special characters escaped, everything beyond ASCII as \uN?.
 function rtfText(text) {
@@ -174,8 +174,10 @@ class RtfWriter {
       }
     }
     if (extra.list) {
-      const indent = 360 * (extra.level + 1);
-      p += `\\ls${extra.list}\\ilvl${extra.level}\\li${indent}\\fi-360`;
+      const l = this.listLevels.get(extra.list)?.[extra.level];
+      const indent = l ? Math.round(l.indent * 20) : 360 * (extra.level + 1);
+      const first = l ? Math.round((l.pos - l.indent) * 20) : -360;
+      p += `\\ls${extra.list}\\ilvl${extra.level}\\li${indent}\\fi${first}`;
     } else {
       const left = points(s.marginLeft);
       const first = points(s.textIndent);
@@ -318,53 +320,53 @@ class RtfWriter {
     return out;
   }
 
+  // A list of the list table (Word's numbering in RTF) from the definition of a list (lists.js);
+  // a list that continues the numbering of the one before uses its list.
   listTable(list) {
-    const levels = [];
-    const collect = (element, level) => {
-      if (level > 8) return;
-      if (!levels[level]) levels[level] = element;
-      for (const li of element.children) {
-        for (const nested of li.children) if (nested.nodeName === 'UL' || nested.nodeName === 'OL') collect(nested, level + 1);
-      }
-    };
-    collect(list, 0);
-    const legal = list.classList.contains('ml-legal');
-    const outline = list.classList.contains('ml-outline');
-    const classic = list.classList.contains('ml-classic');
+    const levels = definitionOf(list);
+    const key = JSON.stringify(levels);
+    this.listKeys = this.listKeys || new Map();
+    this.listLevels = this.listLevels || new Map();
+    if (list.hasAttribute('data-continue') && this.listKeys.has(key)) return this.listKeys.get(key);
     const id = ++this.listCount;
+    const hex = (n) => `\\'${n.toString(16).padStart(2, '0')}`;
     let xml = `{\\list\\listtemplateid${1000 + id}`;
-    for (let level = 0; level < 9; level++) {
-      const element = levels[level] || levels[levels.length - 1] || list;
-      const ordered = element.nodeName === 'OL' || legal || outline || classic;
-      let type = element.style.listStyleType || (element.nodeName === 'OL' ? 'decimal' : '');
-      if (outline) type = ['decimal', 'lower-alpha', 'lower-roman'][level % 3];
-      if (classic) type = ['upper-roman', 'upper-alpha', 'decimal', 'lower-alpha', 'lower-roman'][level % 5];
-      if (legal) type = 'decimal';
-      const start = levels[level]?.hasAttribute('start') ? levels[level].start : 1;
-      const indent = 360 * (level + 1);
-      if (ordered) {
-        // \leveltext: the length, then the text with \'0N for the numbers of level N
-        let text;
-        let numbers;
-        if (legal) {
-          text = Array.from({ length: level + 1 }, (_, i) => `\\'0${i}.`).join('');
-          numbers = Array.from({ length: level + 1 }, (_, i) => `\\'${(i * 2 + 1).toString(16).padStart(2, '0')}`).join('');
-          text = `\\'${((level + 1) * 2).toString(16).padStart(2, '0')}${text}`;
-        } else {
-          text = `\\'02\\'0${level}.`;
-          numbers = '\\\'01';
-        }
-        xml += `{\\listlevel\\levelnfc${NFC[type] ?? 0}\\levelnfcn${NFC[type] ?? 0}\\leveljc0\\levelfollow0\\levelstartat${Math.max(0, start)}` +
-          `{\\leveltext ${text};}{\\levelnumbers ${numbers};}\\fi-360\\li${indent}}`;
-      } else {
-        const bullet = element.dataset.bullet || (element.classList.contains('dash') ? '–' :
-          type === 'circle' ? 'o' : type === 'square' ? '▪' : BULLETS[level % 3]);
-        const font = bullet === 'o' ? `\\f${this.font('Courier New')}` : '';
-        xml += `{\\listlevel\\levelnfc23\\levelnfcn23\\leveljc0\\levelfollow0\\levelstartat1{\\leveltext \\'01${rtfText(bullet)};}{\\levelnumbers ;}${font}\\fi-360\\li${indent}}`;
+    levels.forEach((l, level) => {
+      const start = level === 0 && list.hasAttribute('start') && !list.hasAttribute('data-continue') ? list.start : l.start;
+      const common = `\\leveljc${{ left: 0, center: 1, right: 2 }[l.align]}\\levelfollow${{ tab: 0, space: 1, nothing: 2 }[l.follow]}` +
+        `\\levelstartat${Math.max(0, start)}${l.legal ? '\\levellegal1' : ''}`;
+      const font = l.font ? `\\f${this.font(l.font)}` : '';
+      const fmt = `${font}${l.bold ? '\\b' : ''}\\fi${Math.round((l.pos - l.indent) * 20)}\\li${Math.round(l.indent * 20)}`;
+      if (l.format === 'bullet') {
+        xml += `{\\listlevel\\levelnfc23\\levelnfcn23${common}{\\leveltext \\'01${rtfText(l.text || '•')};}{\\levelnumbers ;}${fmt}}`;
+        return;
       }
-    }
+      // \leveltext: the length, then the text with \'0N for the number of level N;
+      // \levelnumbers: the positions of the numbers in it
+      let text = '';
+      let numbers = '';
+      let length = 0;
+      for (const part of l.text.split(/(%[1-9])/)) {
+        if (!part) continue;
+        const m = /^%([1-9])$/.exec(part);
+        if (m && Number(m[1]) - 1 <= level) {
+          length++;
+          text += hex(Number(m[1]) - 1);
+          numbers += hex(length);
+        } else if (!m) {
+          for (const ch of part) {
+            length++;
+            text += rtfText(ch);
+          }
+        }
+      }
+      const nfc = l.format === 'none' ? 255 : NFC[l.format] ?? 0;
+      xml += `{\\listlevel\\levelnfc${nfc}\\levelnfcn${nfc}${common}{\\leveltext ${hex(length)}${text};}{\\levelnumbers ${numbers};}${fmt}}`;
+    });
     xml += `{\\listname ;}\\listid${id}}`;
     this.lists.push(xml);
+    this.listKeys.set(key, id);
+    this.listLevels.set(id, levels);
     return id;
   }
 

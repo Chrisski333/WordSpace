@@ -21,6 +21,7 @@
 import { libraryFromElement, libraryToXml } from '../bibliography.js';
 import { MediaStore } from '../media.js';
 import { flattenSections, groupSections } from '../columns.js';
+import { definitionOf, definitionToString } from '../lists.js';
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
 import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
@@ -201,6 +202,9 @@ function containerHtml(container, depth) {
       if (listStyle && LIST_STYLES[listStyle]) {
         const indent = Math.round(num(node, 'listIndent', 1, 1, 9));
         while (lists.length && lists[lists.length - 1].indent > indent) lists.pop();
+        // a list definition (WordSpace) starts a new list
+        const listDef = node.getAttribute('listDef');
+        if (listDef && indent === 1) lists.length = 0;
         let top = lists[lists.length - 1];
         const cssStyle = LIST_STYLES[listStyle];
         const ordered = !['disc', 'circle', 'square'].includes(cssStyle);
@@ -217,6 +221,10 @@ function containerHtml(container, depth) {
           if (node.getAttribute('listPrefix') || node.getAttribute('listSuffix')) {
             list.dataset.marker = `${node.getAttribute('listPrefix') || ''}|${node.getAttribute('listSuffix') ?? '.'}`;
           }
+          if (listDef && !lists.length) {
+            list.dataset.list = listDef.slice(0, 20000);
+            if (node.getAttribute('listContinue') === '1') list.setAttribute('data-continue', '');
+          }
           const parentLi = lists.length ? lists[lists.length - 1].element.lastElementChild : null;
           if (parentLi && lists[lists.length - 1].indent < indent) parentLi.append(list);
           else out.append(list);
@@ -225,6 +233,8 @@ function containerHtml(container, depth) {
         }
         const li = document.createElement('li');
         for (const attr of block.attributes) li.setAttribute(attr.name, attr.value);
+        const value = node.getAttribute('listValue');
+        if (value && /^\d{1,5}$/.test(value)) li.setAttribute('value', value);
         while (block.firstChild) li.append(block.firstChild);
         top.element.append(li);
       } else {
@@ -605,17 +615,25 @@ async function writeContainer(w, container, depth, listInfo = null) {
     const tag = node.nodeName;
     if (tag === 'UL' || tag === 'OL') {
       const indent = listInfo ? listInfo.indent + 1 : 1;
-      const cssStyle = node.style.listStyleType || (tag === 'OL' ? listTypeFromAttr(node.getAttribute('type')) : ['disc', 'circle', 'square'][(indent - 1) % 3]);
+      // the levels of the list (lists.js); TextPAD reads the style of each level
+      const levels = listInfo?.levels || definitionOf(node);
+      const level = levels[Math.min(indent - 1, 8)];
+      const cssStyle = level.format === 'bullet' ? ({ o: 'circle', '▪': 'square', '■': 'square' }[level.text] || 'disc')
+        : level.format === 'decimal-leading-zero' || level.format === 'none' ? 'decimal' : level.format;
       const info = {
         indent,
+        levels,
         style: LIST_STYLE_IDS[cssStyle] || (tag === 'OL' ? '-4' : '-1'),
-        start: tag === 'OL' && node.start !== 1 ? node.start : undefined,
+        start: tag === 'OL' && node.hasAttribute('start') && node.start !== 1 ? node.start : undefined,
         scheme: listInfo?.scheme ?? [...node.classList].map((c) => ML_SCHEME_IDS[c]).find(Boolean),
-        bullet: node.dataset.bullet,
+        bullet: level.format === 'bullet' && !['•', 'o', '▪'].includes(level.text) ? level.text : node.dataset.bullet,
+        def: listInfo ? null : definitionToString(levels),
+        cont: !listInfo && node.hasAttribute('data-continue'),
       };
       for (const li of node.children) {
         if (li.nodeName !== 'LI') continue;
         await writeParagraph(w, li, info);
+        info.def = null;
         // nested lists of the item
         for (const nested of li.children) {
           if (nested.nodeName === 'UL' || nested.nodeName === 'OL') {
@@ -639,10 +657,6 @@ async function writeContainer(w, container, depth, listInfo = null) {
       await writeParagraph(w, node, null);
     }
   }
-}
-
-function listTypeFromAttr(type) {
-  return { a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' }[type] || 'decimal';
 }
 
 async function writeParagraph(w, block, list) {
@@ -681,6 +695,11 @@ async function writeParagraph(w, block, list) {
     attrs.listIndent = list.indent;
     if (list.start !== undefined) attrs.listStart = list.start;
     if (list.bullet) attrs.listBullet = list.bullet;
+    if (list.def) {
+      attrs.listDef = list.def;
+      if (list.cont) attrs.listContinue = 1;
+    }
+    if (block.hasAttribute('value')) attrs.listValue = block.getAttribute('value');
     if (list.scheme) {
       attrs.mlGroup = 1;
       attrs.mlLevel = list.indent - 1;

@@ -17,6 +17,8 @@
 
 import { History } from './history.js';
 import { sanitizeFragment, cleanForSave } from './sanitize.js';
+import { definitionOf, definitionToString, demoteItem, fragmentItems, insertItems, isList, levelOf, MAX_LEVELS, promoteItem,
+  listsNeedRepair, removeNumber, renumberLists, repairLists, shiftDefinition, topList } from './lists.js';
 
 export const BLOCK_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'PRE', 'BLOCKQUOTE', 'DIV']);
 const INLINE_MARKER = 'ws-marker-font';
@@ -62,7 +64,9 @@ export class Editor extends EventTarget {
   setHtml(html) {
     this.root.innerHTML = '';
     this.root.append(sanitizeFragment(html));
+    repairLists(this.root);
     this.ensureParagraph();
+    this.renumber();
     this.history.reset();
     this.dispatchEvent(new Event('content'));
   }
@@ -81,7 +85,35 @@ export class Editor extends EventTarget {
 
   changed(reason) {
     this.ensureParagraph();
+    if (reason !== 'input' && listsNeedRepair(this.root)) this.keepSelection(() => repairLists(this.root));
+    this.renumber();
     this.dispatchEvent(new CustomEvent('change', { detail: reason }));
+  }
+
+  // Runs fn (which moves nodes) and puts the selection back on the same text positions.
+  keepSelection(fn) {
+    const sel = window.getSelection();
+    const r = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const points = r ? [[r.startContainer, r.startOffset], [r.endContainer, r.endOffset]] : null;
+    const result = fn();
+    if (points && points.every(([n]) => n.isConnected)) {
+      try {
+        const nr = document.createRange();
+        nr.setStart(...points[0]);
+        nr.setEnd(...points[1]);
+        sel.removeAllRanges();
+        sel.addRange(nr);
+      } catch {
+        // the positions do not exist any more
+      }
+    }
+    return result;
+  }
+
+  // The numbers of the lists in the text and the areas.
+  renumber() {
+    renumberLists(this.root);
+    for (const area of this.areas) if (area.isConnected && area.querySelector('li')) renumberLists(area);
   }
 
   hasFocusInside() {
@@ -402,8 +434,8 @@ export class Editor extends EventTarget {
   // Changes the left indent of the paragraphs (lists change their level instead).
   indent(delta) {
     const blocks = this.selectedBlocks();
-    if (blocks.length && blocks.every((b) => b.nodeName === 'LI')) {
-      this.exec(delta > 0 ? 'indent' : 'outdent');
+    if (blocks.length && blocks.every((b) => b.closest('li'))) {
+      this.changeListLevel(delta);
       return;
     }
     this.edit(() => {
@@ -440,7 +472,54 @@ export class Editor extends EventTarget {
       const fragment = sanitizeFragment(html);
       const holder = document.createElement('div');
       holder.append(fragment);
+      repairLists(holder);
+      const r = this.range();
+      const startNode = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement);
+      const li = startNode?.closest('li');
+      const area = r && this.areaOf(r.startContainer);
+      const hasBlocks = [...holder.childNodes].some((n) => n.nodeType === 1 && (BLOCK_TAGS.has(n.nodeName) || isList(n) || n.nodeName === 'TABLE'));
+      if (li && area && area.contains(li) && hasBlocks) {
+        // in a list: every pasted paragraph or item becomes an item of this list (as in Word)
+        const caret = insertItems(r, fragmentItems(holder));
+        repairLists(topList(li, area)?.parentElement || area);
+        const nr = document.createRange();
+        nr.setStartBefore(caret);
+        nr.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(nr);
+        caret.remove();
+        return;
+      }
       document.execCommand('insertHTML', false, holder.innerHTML);
+      if (area) repairLists(area);
+    });
+  }
+
+  // The list items of the selection (those with text of their own).
+  selectedItems() {
+    const items = [];
+    for (const block of this.selectedBlocks()) {
+      const li = block.closest('li');
+      if (li && !items.includes(li)) items.push(li);
+    }
+    return items;
+  }
+
+  // Tab and Shift+Tab in lists, the buttons for the indent: the level of the items.
+  changeListLevel(delta) {
+    this.edit(() => {
+      const area = this.currentArea() || this.root;
+      let items = this.selectedItems();
+      // the outermost selected items only (their sub-items move with them)
+      items = items.filter((li) => !items.some((o) => o !== li && o.contains(li)));
+      this.keepSelection(() => {
+        if (delta > 0) {
+          for (const li of items) if (levelOf(li, area) < MAX_LEVELS - 1) demoteItem(li, area);
+        } else {
+          for (const li of items.reverse()) promoteItem(li, area);
+        }
+      });
     });
   }
 
@@ -542,9 +621,10 @@ export class Editor extends EventTarget {
       const r = this.range();
       const cell = r && r.startContainer.parentElement?.closest('td, th');
       const li = r && this.blockOf(r.startContainer)?.closest('li');
-      if (li) {
+      // in a list: at the start of an item or with a selection the level changes (as in Word)
+      if (li && (!r.collapsed || atItemStart(li, r) || e.shiftKey)) {
         e.preventDefault();
-        this.exec(e.shiftKey ? 'outdent' : 'indent');
+        this.changeListLevel(e.shiftKey ? -1 : 1);
         return;
       }
       if (cell && this.root.contains(cell)) {
@@ -554,6 +634,10 @@ export class Editor extends EventTarget {
       }
       e.preventDefault();
       this.edit(() => document.execCommand('insertText', false, '\t'));
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === 'Backspace') && !mod && !e.shiftKey && !e.altKey && this.listKey(e.key)) {
+      e.preventDefault();
       return;
     }
     if (e.key === 'Enter' && mod && !e.shiftKey && !e.altKey) {
@@ -567,6 +651,26 @@ export class Editor extends EventTarget {
     if (e.key === ' ' && this.autoList) {
       if (this.tryAutoList()) e.preventDefault();
     }
+  }
+
+  // Enter in an empty item ends the list (or goes one level up); Backspace at the start of an
+  // item removes its number. True if the key was handled.
+  listKey(key) {
+    const r = this.range();
+    if (!r || !r.collapsed) return false;
+    const block = this.blockOf(r.startContainer);
+    const li = block?.nodeName === 'LI' ? block : null;
+    const area = this.areaOf(r.startContainer);
+    if (!li || !area || !atItemStart(li, r)) return false;
+    const empty = !ownText(li);
+    if (key === 'Enter' && !empty) return false;
+    this.edit(() => {
+      let target;
+      if (key === 'Enter') target = promoteItem(li, area);
+      else target = removeNumber(li, area);
+      if (target) placeCaret(target, true);
+    });
+    return true;
   }
 
   // "1. ", "a) ", "- ", "* " at the start of a paragraph start a list (when the setting is on).
@@ -637,6 +741,17 @@ export class Editor extends EventTarget {
     e.preventDefault();
     const holder = document.createElement('div');
     holder.append(r.cloneContents());
+    // items of one list: in a list with its definition, so that they stay a list elsewhere
+    const common = r.commonAncestorContainer;
+    if (common.nodeType === 1 && isList(common) && holder.querySelector(':scope > li')) {
+      const area = this.areaOf(common) || this.root;
+      const level = levelOf(common, area);
+      const levels = definitionOf(topList(common, area) || common);
+      const wrap = document.createElement(common.nodeName.toLowerCase());
+      wrap.dataset.list = definitionToString(shiftDefinition(levels, level));
+      wrap.append(...holder.childNodes);
+      holder.append(wrap);
+    }
     const clean = cleanForSave(holder);
     e.clipboardData.setData('text/html', clean.innerHTML);
     e.clipboardData.setData('text/plain', clean.innerText ?? clean.textContent);
@@ -765,6 +880,30 @@ export function renameElement(element, tag) {
   while (element.firstChild) next.append(element.firstChild);
   element.replaceWith(next);
   return next;
+}
+
+// True if the cursor is at the start of the text of a list item.
+function atItemStart(li, r) {
+  const before = document.createRange();
+  before.setStart(li, 0);
+  try {
+    before.setEnd(r.startContainer, r.startOffset);
+  } catch {
+    return false;
+  }
+  const frag = before.cloneContents();
+  return !frag.textContent.replace(/\u200b/g, '') && !frag.querySelector('img');
+}
+
+// The text of an item without its nested lists.
+function ownText(li) {
+  let text = '';
+  for (const n of li.childNodes) {
+    if (n.nodeType === 1 && (n.nodeName === 'OL' || n.nodeName === 'UL')) continue;
+    if (n.nodeType === 1 && n.querySelector('img')) return 'img';
+    text += n.textContent;
+  }
+  return text.replace(/\u200b/g, '').trim();
 }
 
 export function placeCaret(element, atStart) {

@@ -13,6 +13,7 @@ import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { mergeFormat, points } from './docx-write.js';
 import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
+import { definitionOf } from '../lists.js';
 import { defaultNoteFormats, kindOf } from '../notes.js';
 
 const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
@@ -33,7 +34,6 @@ const LIST_FORMATS = {
 };
 const NOTE_FORMATS = { arabic: '1', roman: 'I', lower: 'a', upper: 'A', symbols: '1' };
 const PAGE_FORMATS = { arabic: '1', roman: 'I', lowerRoman: 'i', lower: 'a', upper: 'A' };
-const BULLETS = ['•', '◦', '▪'];
 const HEADER_GAP_MM = 2.5;
 const HEADER_HEIGHT_MM = 5;
 
@@ -342,10 +342,11 @@ class OdtWriter {
   async list(list, depth, context, pageBreak) {
     const styleName_ = this.listStyle(list);
     const walk = async (element, level, top) => {
-      let out = top ? `<text:list text:style-name="${styleName_}">` : '<text:list>';
+      let out = top ? `<text:list text:style-name="${styleName_}"${list.hasAttribute('data-continue') ? ' text:continue-numbering="true"' : ''}>` : '<text:list>';
       for (const li of element.children) {
         if (li.nodeName !== 'LI') continue;
-        out += '<text:list-item>';
+        const value = li.getAttribute('value');
+        out += value !== null ? `<text:list-item text:start-value="${Number(value)}">` : '<text:list-item>';
         const blocks = [...li.children].filter((c) => /^(P|H[1-6]|DIV)$/.test(c.nodeName));
         const loose = [...li.childNodes].some((n) => (n.nodeType === 3 && n.data.trim()) ||
           (n.nodeType === 1 && !/^(P|H[1-6]|DIV|UL|OL|TABLE)$/.test(n.nodeName)));
@@ -369,41 +370,34 @@ class OdtWriter {
     return walk(list, 0, true);
   }
 
-  // A list style for a list and its nested lists.
+  // A list style for a list and its nested lists (from its definition, lists.js).
   listStyle(list) {
-    const levels = [];
-    const collect = (element, level) => {
-      if (level > 9) return;
-      if (!levels[level]) levels[level] = element;
-      for (const li of element.children) {
-        for (const nested of li.children) if (nested.nodeName === 'UL' || nested.nodeName === 'OL') collect(nested, level + 1);
-      }
-    };
-    collect(list, 0);
-    const legal = list.classList.contains('ml-legal');
-    const outline = list.classList.contains('ml-outline');
-    const classic = list.classList.contains('ml-classic');
+    const levels = definitionOf(list);
     let xml = '';
-    for (let level = 0; level < 10; level++) {
-      const element = levels[level] || levels[levels.length - 1] || list;
-      const ordered = element.nodeName === 'OL' || legal || outline || classic;
-      let type = element.style.listStyleType || (element.nodeName === 'OL' ? 'decimal' : '');
-      if (outline) type = ['decimal', 'lower-alpha', 'lower-roman'][level % 3];
-      if (classic) type = ['upper-roman', 'upper-alpha', 'decimal', 'lower-alpha', 'lower-roman'][level % 5];
-      if (legal) type = 'decimal';
-      const indent = 18 * (level + 1);
-      const props = '<style:list-level-properties text:list-level-position-and-space-mode="label-alignment">' +
-        `<style:list-level-label-alignment text:label-followed-by="listtab" text:list-tab-stop-position="${pt(indent)}" fo:text-indent="-18pt" fo:margin-left="${pt(indent)}"/></style:list-level-properties>`;
-      if (ordered) {
-        const start = levels[level]?.hasAttribute('start') ? levels[level].start : 1;
-        xml += `<text:list-level-style-number text:level="${level + 1}" style:num-suffix="." style:num-format="${LIST_FORMATS[type] || '1'}"` +
-          `${start !== 1 ? ` text:start-value="${Math.max(0, start)}"` : ''}${legal ? ` text:display-levels="${level + 1}"` : ''}>${props}</text:list-level-style-number>`;
-      } else {
-        const bullet = element.dataset.bullet || (element.classList.contains('dash') ? '–' :
-          type === 'circle' ? '◦' : type === 'square' ? '▪' : BULLETS[level % 3]);
-        xml += `<text:list-level-style-bullet text:level="${level + 1}" text:bullet-char="${esc(bullet)}">${props}</text:list-level-style-bullet>`;
+    levels.forEach((l, level) => {
+      const props = `<style:list-level-properties text:list-level-position-and-space-mode="label-alignment"${l.align !== 'left' ? ` fo:text-align="${l.align === 'right' ? 'end' : 'center'}"` : ''}>` +
+        `<style:list-level-label-alignment text:label-followed-by="${{ tab: 'listtab', space: 'space', nothing: 'nothing' }[l.follow]}" text:list-tab-stop-position="${pt(l.indent)}"` +
+        ` fo:text-indent="${pt(l.pos - l.indent)}" fo:margin-left="${pt(l.indent)}"/></style:list-level-properties>`;
+      let text = '';
+      if (l.font) text += ` fo:font-family="${esc(l.font)}" style:font-name="${esc(l.font)}"`;
+      if (l.bold) text += ' fo:font-weight="bold"';
+      if (l.color) text += ` fo:color="${l.color}"`;
+      if (l.size) text += ` fo:font-size="${l.size}pt"`;
+      const textProps = text ? `<style:text-properties${text}/>` : '';
+      if (l.format === 'bullet') {
+        xml += `<text:list-level-style-bullet text:level="${level + 1}" text:bullet-char="${esc(l.text || '•')}">${props}${textProps}</text:list-level-style-bullet>`;
+        return;
       }
-    }
+      // the number text: prefix, the numbers of the levels shown, suffix
+      const marks = [...l.text.matchAll(/%([1-9])/g)];
+      const prefix = marks.length ? l.text.slice(0, marks[0].index) : l.text;
+      const suffix = marks.length ? l.text.slice(marks[marks.length - 1].index + 2) : '';
+      const shown = marks.length ? Math.max(1, Math.min(level + 1, marks.length)) : 1;
+      const start = level === 0 && list.hasAttribute('start') && !list.hasAttribute('data-continue') ? list.start : l.start;
+      xml += `<text:list-level-style-number text:level="${level + 1}"${prefix ? ` style:num-prefix="${esc(prefix)}"` : ''}${suffix ? ` style:num-suffix="${esc(suffix)}"` : ''}` +
+        ` style:num-format="${l.format === 'none' || !marks.length ? '' : LIST_FORMATS[l.format] || '1'}"${start !== 1 ? ` text:start-value="${Math.max(0, start)}"` : ''}` +
+        `${shown > 1 ? ` text:display-levels="${shown}"` : ''}>${props}${textProps}</text:list-level-style-number>`;
+    });
     const scope = this.scope;
     const name = `${scope.prefix}L${(scope.lists = (scope.lists || 0) + 1)}`;
     scope.xml.push(`<text:list-style style:name="${name}">${xml}</text:list-style>`);

@@ -5,7 +5,7 @@
 // (backstage), the status bar and the file formats.
 
 import { chooseLanguage, language, loadLanguage, t, plain } from './i18n.js';
-import { el, icon, dialog, message, confirm, prompt, pickColor, popupMenu, toast, okCancel } from './ui.js';
+import { el, icon, dialog, message, confirm, prompt, pickColor, popupMenu, runFromMenu, toast, okCancel } from './ui.js';
 import { Editor, placeCaret } from './editor.js';
 import { PageView, PAPER_SIZES, defaultHeaderFooter, defaultPage } from './pages.js';
 import { Ribbon, matchesShortcut } from './ribbon.js';
@@ -17,6 +17,9 @@ import { GrammarChecker } from './grammar.js';
 import { applyColumns, columnsDialog, equalColumns, isSection, narrowColumns, parseColumns, sectionOf } from './columns.js';
 import { Library, makeCite, markCitations, parseCite, updateDocument as updateCitations } from './bibliography.js';
 import { citationDialog, libraryDialog } from './bibliography-ui.js';
+import { BULLET_LIBRARY, MAX_LEVELS, MULTILEVEL_LIBRARY, NUMBER_LIBRARY, cleanLevel, defaultLevel, definitionOf, formatListNumber, levelOf,
+  continuedLists, markerText, promoteItem, demoteItem, setDefinition, topList } from './lists.js';
+import { bulletDialog, indentDialog, multilevelDialog, numberFormatDialog, numberingValueDialog } from './lists-ui.js';
 import { AUDIO_EXTENSIONS, MAX_MEDIA_SIZE, MediaPlayer, MediaStore, VIDEO_EXTENSIONS, isVideoFile, posterOf } from './media.js';
 import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
 import { exportTable as exportSheet } from './formats/sheet.js';
@@ -430,9 +433,7 @@ function buildRibbon() {
   const lineSpacingIcon = el('span', { class: 'rb-inline-icon', title: t('Line spacing') }, icon('linespacing', 16));
 
   const multiLevel = {
-    menu: () => [
-      ['ml-legal', '1. / 1.1. / 1.1.1.'], ['ml-outline', '1. / a. / i.'], ['ml-classic', 'I. / A. / 1. / a. / i.'], ['ml-bullets', '• / ◦ / ▪'],
-    ].map(([cls, label]) => ({ label, run: () => setMultiLevel(cls) })),
+    menu: () => multiLevelMenu(),
     icon: 'multilevel', label: t('Multilevel list'), large: false,
   };
 
@@ -446,7 +447,7 @@ function buildRibbon() {
     { label: t('Clipboard'), items: ['paste', { small: ['cut', 'copy', 'selectAll'] }] },
     { label: t('Font'), items: [{ rows: [[fontBox, sizeBox, 'spacing', 'fontDialog'],
       ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'smallCaps', 'kerning', 'textColor', 'highlight']] }] },
-    { label: t('Paragraph'), items: [{ rows: [['bullets', 'numbers', ribbon.item(multiLevel), 'indentLess', 'indentMore', lineSpacingIcon, lineSpacingBox],
+    { label: t('Paragraph'), items: [{ rows: [[ribbon.splitButton('bullets', () => bulletMenu()), ribbon.splitButton('numbers', () => numberMenu()), ribbon.item(multiLevel), 'indentLess', 'indentMore', lineSpacingIcon, lineSpacingBox],
       ['alignLeft', 'alignCenter', 'alignRight', 'alignJustify']] }] },
     { label: t('Styles'), items: [styleGallery, moreStyles] },
     { label: t('Edit'), items: [{ small: ['find', 'replace'] }] },
@@ -632,28 +633,278 @@ function stylesChanged() {
   markModified();
 }
 
-function setMultiLevel(cls) {
+// ---------------------------------------------------------------------------
+// Lists (as in Word)
+// ---------------------------------------------------------------------------
+
+function listArea() {
+  return editor.currentArea() || editor.root;
+}
+
+// The list items of the selection; with "create", the paragraphs become a list first.
+function selectedListItems(create = null) {
+  let items = editor.selectedItems();
+  if (!items.length && create) {
+    document.execCommand(create === 'bullet' ? 'insertUnorderedList' : 'insertOrderedList');
+    items = editor.selectedItems();
+  }
+  return items;
+}
+
+// The list and level at the cursor: {top, level, levels} (null outside lists).
+function listAtCursor() {
+  const li = editor.selectedItems()[0];
+  if (!li) return null;
+  const area = listArea();
+  const top = topList(li, area);
+  return top ? { li, top, level: levelOf(li, area), levels: definitionOf(top) } : null;
+}
+
+// Changes the levels of the selected items: change(level, index, levels) -> new level.
+function changeListLevels(kind, change) {
   editor.edit(() => {
-    let list = editor.styleAtCursor()?.element?.closest('ol, ul');
-    const ordered = cls !== 'ml-bullets';
-    if (!list) {
-      document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList');
-      list = editor.styleAtCursor()?.element?.closest('ol, ul');
+    const area = listArea();
+    const groups = new Map();
+    for (const li of selectedListItems(kind)) {
+      const top = topList(li, area);
+      if (!top) continue;
+      if (!groups.has(top)) groups.set(top, new Set());
+      groups.get(top).add(levelOf(li, area));
     }
-    if (!list) return;
-    while (list.parentElement?.closest('ol, ul') && editor.root.contains(list.parentElement.closest('ol, ul'))) {
-      list = list.parentElement.closest('ol, ul');
+    for (const [top, used] of groups) {
+      const levels = definitionOf(top);
+      for (const l of used) levels[l] = cleanLevel(change(levels[l], l, levels), l);
+      applyDefinition(top, levels, area);
     }
-    if ((list.nodeName === 'OL') !== ordered) {
-      const replacement = document.createElement(ordered ? 'ol' : 'ul');
-      while (list.firstChild) replacement.append(list.firstChild);
-      list.replaceWith(replacement);
-      list = replacement;
-    }
-    list.classList.remove('ml-legal', 'ml-outline', 'ml-classic', 'ml-bullets');
-    list.classList.add(cls);
-    list.style.removeProperty('list-style-type');
   });
+}
+
+// The selected items become paragraphs again.
+function removeList() {
+  editor.edit(() => {
+    const area = listArea();
+    for (const li of selectedListItems().reverse()) {
+      let node = li;
+      for (let i = 0; i < MAX_LEVELS + 1 && node?.nodeName === 'LI'; i++) node = promoteItem(node, area);
+    }
+  });
+}
+
+function setItemsLevel(target) {
+  editor.edit(() => {
+    const area = listArea();
+    for (const li of selectedListItems()) {
+      let level = levelOf(li, area);
+      for (let i = 0; i < MAX_LEVELS && level < target; i++, level++) demoteItem(li, area);
+      for (let i = 0; i < MAX_LEVELS && level > target; i++, level--) promoteItem(li, area);
+    }
+  });
+}
+
+function listLevelMenu(anchor) {
+  const info = listAtCursor();
+  const levels = info?.levels || Array.from({ length: MAX_LEVELS }, (_, l) => defaultLevel(l));
+  popupMenu(anchor, levels.map((l, i) => ({
+    label: `${t('Level %1').replace('%1', String(i + 1))}   ${markerText(levels, i, levels.map((x) => x.start))}`,
+    checked: info?.level === i,
+    run: () => setItemsLevel(i),
+  })));
+}
+
+function ribbonAnchor(id) {
+  return document.querySelector(`.rb-split[data-command="${id}"]`) || document.body;
+}
+
+function bulletMenu() {
+  const info = listAtCursor();
+  const current = info && info.levels[info.level].format === 'bullet' ? info.levels[info.level] : null;
+  const items = [{ element: el('div', { class: 'popup-note' }, t('Bullet library')) }];
+  const grid = el('div', { class: 'list-library' });
+  grid.append(el('button', { type: 'button', class: 'list-library-item none', onmousedown: (e) => e.preventDefault(), onclick: () => runFromMenu(removeList) }, t('None')));
+  for (const b of BULLET_LIBRARY) {
+    const node = el('button', {
+      type: 'button', class: 'list-library-item' + (current && current.text === b.text ? ' checked' : ''),
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => runFromMenu(() => changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: b.text, font: b.font }))),
+    }, b.text);
+    if (b.font) node.style.fontFamily = `"${b.font}"`;
+    grid.append(node);
+  }
+  items.push({ element: grid }, { separator: true });
+  items.push({ label: t('Change list level'), enabled: !!info, run: () => listLevelMenu(ribbonAnchor('bullets')) });
+  items.push({ label: t('Define new bullet...'), run: () => defineBullet() });
+  return items;
+}
+
+function numberMenu() {
+  const info = listAtCursor();
+  const current = info && info.levels[info.level].format !== 'bullet' ? info.levels[info.level] : null;
+  const items = [{ element: el('div', { class: 'popup-note' }, t('Numbering library')) }];
+  const grid = el('div', { class: 'list-library numbers' });
+  grid.append(el('button', { type: 'button', class: 'list-library-item none', onmousedown: (e) => e.preventDefault(), onclick: () => runFromMenu(removeList) }, t('None')));
+  for (const n of NUMBER_LIBRARY) {
+    const sample = [1, 2, 3].map((k) => n.text.replace('%1', formatListNumber(k, n.format))).join('\n');
+    const level = info?.level ?? 0;
+    const checked = current && current.format === n.format && current.text === n.text.replace('%1', `%${level + 1}`);
+    grid.append(el('button', {
+      type: 'button', class: 'list-library-item' + (checked ? ' checked' : ''),
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => runFromMenu(() => changeListLevels('number', (old, l) => ({ ...old, format: n.format, text: n.text.replace('%1', `%${l + 1}`), font: old.format === 'bullet' ? '' : old.font }))),
+    }, sample));
+  }
+  items.push({ element: grid }, { separator: true });
+  items.push({ label: t('Change list level'), enabled: !!info, run: () => listLevelMenu(ribbonAnchor('numbers')) });
+  items.push({ label: t('Define new number format...'), run: () => defineNumberFormat() });
+  items.push({ label: t('Set numbering value...'), enabled: !!info, run: () => setNumberingValue() });
+  return items;
+}
+
+function multiLevelMenu() {
+  const items = [{ element: el('div', { class: 'popup-note' }, t('List library')) }];
+  for (const [cls, label] of [['ml-legal', '1. / 1.1. / 1.1.1.'], ['ml-outline', '1. / a) / i)'], ['ml-classic', 'I. / A. / 1. / a) / i)'], ['ml-bullets', '• / o / ▪']]) {
+    items.push({ label, run: () => setMultiLevel(cls) });
+  }
+  items.push({ separator: true });
+  items.push({ label: t('Change list level'), enabled: !!listAtCursor(), run: () => listLevelMenu(document.querySelector('.rb-menu[title="' + CSS.escape(t('Multilevel list')) + '"]') || document.body) });
+  items.push({ label: t('Define new multilevel list...'), run: () => defineMultilevel() });
+  return items;
+}
+
+function setMultiLevel(cls) {
+  const levels = Array.from({ length: MAX_LEVELS }, (_, l) => cleanLevel({ ...defaultLevel(l, cls === 'ml-bullets'), ...MULTILEVEL_LIBRARY[cls](l) }, l));
+  editor.edit(() => {
+    const area = listArea();
+    const tops = new Set(selectedListItems(cls === 'ml-bullets' ? 'bullet' : 'number').map((li) => topList(li, area)).filter(Boolean));
+    for (const top of tops) applyDefinition(top, levels, area);
+  });
+}
+
+// A definition for a list and the lists that continue it.
+function applyDefinition(top, levels, area) {
+  for (const list of continuedLists(top, area)) setDefinition(list, levels);
+}
+
+async function defineBullet() {
+  const info = listAtCursor();
+  const level = info?.level ?? 0;
+  const base = info?.levels[level] || defaultLevel(level, true);
+  const result = await bulletDialog(base, level);
+  if (result) changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: result.text, font: result.font, color: result.color, align: result.align }));
+}
+
+async function defineNumberFormat() {
+  const info = listAtCursor();
+  const level = info?.level ?? 0;
+  const levels = info?.levels || Array.from({ length: MAX_LEVELS }, (_, l) => defaultLevel(l));
+  const result = await numberFormatDialog(levels, level);
+  if (!result) return;
+  changeListLevels('number', (old, l) => (l === level || !info ? { ...old, ...result, pos: old.pos, indent: old.indent, follow: old.follow,
+    text: result.text.replace(`%${level + 1}`, `%${l + 1}`) } : old));
+}
+
+async function defineMultilevel() {
+  const info = listAtCursor();
+  const levels = info?.levels || Array.from({ length: MAX_LEVELS }, (_, l) => defaultLevel(l));
+  const result = await multilevelDialog(levels, info?.level ?? 0);
+  if (!result) return;
+  editor.edit(() => {
+    const area = listArea();
+    const kind = result[0].format === 'bullet' ? 'bullet' : 'number';
+    const tops = new Set(selectedListItems(kind).map((li) => topList(li, area)).filter(Boolean));
+    for (const top of tops) applyDefinition(top, result, area);
+  });
+}
+
+async function adjustListIndents() {
+  const info = listAtCursor();
+  if (!info) return;
+  const result = await indentDialog(info.levels[info.level]);
+  if (result) changeListLevels(null, (old, l) => (l === info.level ? { ...old, ...result } : old));
+}
+
+// The number of an item as the list counts it now (from the drawn number).
+function currentNumber(info) {
+  const def = info.levels[info.level];
+  if (def.format === 'bullet' || def.format === 'none') return def.start;
+  const items = [...info.top.querySelectorAll('li')].filter((li) => levelOf(li, listArea()) === info.level && li.hasAttribute('data-marker'));
+  let n = def.start;
+  for (const li of items) {
+    if (li.hasAttribute('value')) n = Number(li.getAttribute('value'));
+    if (li === info.li) return n;
+    n++;
+  }
+  return def.start;
+}
+
+// The list from an item on as a list of its own (a top-level item); returns the new list.
+function splitListAt(li) {
+  const list = li.parentElement;
+  if (!li.previousElementSibling) return list;
+  const rest = list.cloneNode(false);
+  rest.removeAttribute('start');
+  rest.removeAttribute('data-continue');
+  for (let n = li; n;) {
+    const next = n.nextSibling;
+    rest.append(n);
+    n = next;
+  }
+  list.after(rest);
+  return rest;
+}
+
+function restartNumbering(value = null) {
+  const info = listAtCursor();
+  if (!info) return;
+  editor.edit(() => {
+    const start = value ?? info.levels[info.level].start;
+    if (info.level === 0 && info.li.parentElement === info.top) {
+      const list = splitListAt(info.li);
+      list.removeAttribute('data-continue');
+      if (start !== info.levels[0].start) list.setAttribute('start', String(start));
+      else list.removeAttribute('start');
+      info.li.removeAttribute('value');
+    } else {
+      info.li.setAttribute('value', String(start));
+    }
+  });
+}
+
+function continueNumbering() {
+  const info = listAtCursor();
+  if (!info) return;
+  editor.edit(() => {
+    info.li.removeAttribute('value');
+    if (info.level === 0 && info.li.parentElement === info.top && !info.li.previousElementSibling) {
+      info.top.setAttribute('data-continue', '');
+      info.top.removeAttribute('start');
+    }
+  });
+}
+
+async function setNumberingValue() {
+  const info = listAtCursor();
+  if (!info) return;
+  const first = info.level === 0 && !info.li.previousElementSibling;
+  const result = await numberingValueDialog(currentNumber(info), first);
+  if (!result) return;
+  if (result.mode === 'continue') continueNumbering();
+  else restartNumbering(result.value);
+}
+
+// The context menu of list items.
+function listMenu(event) {
+  const li = event.target.closest?.('li');
+  if (!li || !editor.areaOf(li)) return false;
+  event.preventDefault();
+  const anchor = { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY, 0, 0) };
+  popupMenu(anchor, [
+    { label: t('Adjust list indents...'), run: () => adjustListIndents() },
+    { separator: true },
+    { label: t('Restart at 1'), run: () => restartNumbering() },
+    { label: t('Continue numbering'), run: () => continueNumbering() },
+    { label: t('Set numbering value...'), run: () => setNumberingValue() },
+  ]);
+  return true;
 }
 
 // Mirrors the format at the cursor into the ribbon.
@@ -852,7 +1103,7 @@ function connectEvents() {
     markCitations(editor.root);
     grammar.schedule(100);
   });
-  editor.root.addEventListener('contextmenu', (event) => grammarMenu(event));
+  editor.root.addEventListener('contextmenu', (event) => grammarMenu(event) || listMenu(event));
   editor.root.addEventListener('mousedown', (event) => dragFreeImage(event));
   // A double click on the picture of an audio or video file plays it.
   editor.root.addEventListener('dblclick', (event) => {
@@ -1572,7 +1823,7 @@ function toggleSpelling() {
 // the usual menu (the spelling suggestions are not needed for these marks).
 function grammarMenu(event) {
   const issue = grammar.issueAtPoint(event.clientX, event.clientY);
-  if (!issue) return;
+  if (!issue) return false;
   event.preventDefault();
   const anchor = { getBoundingClientRect: () => new DOMRect(event.clientX, event.clientY, 0, 0) };
   const items = [{ element: el('div', { class: 'popup-note' }, t(issue.message)) }, { separator: true }];
@@ -1588,6 +1839,7 @@ function grammarMenu(event) {
   }
   items.push({ label: t('Ignore'), run: () => grammar.ignore(issue) });
   popupMenu(anchor, items);
+  return true;
 }
 
 function commentAuthor() {

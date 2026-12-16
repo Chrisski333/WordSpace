@@ -17,6 +17,7 @@ import { createMark, defaultNoteFormats } from '../notes.js';
 import { FormatError } from './txtp.js';
 import { t } from '../i18n.js';
 import { equalColumns, wrapSections } from '../columns.js';
+import { MAX_LEVELS, cleanLevel, defaultLevel, definitionToString, shiftDefinition } from '../lists.js';
 
 const MAX_GROUPS = 4000;
 const MAX_TOKENS = 50_000_000;
@@ -68,6 +69,7 @@ class RtfReader {
     this.fonts = new Map();     // index -> {name, charset}
     this.colors = [null];       // index -> '#rrggbb' (0: automatic)
     this.styles = new Map();    // index -> {name, char, para, next}
+    this.seenLists = new Set(); // list keys that already had a top list
     this.lists = new Map();     // listid -> levels [{format, start, text}]
     this.overrides = new Map(); // ls -> {listid, starts: Map(level -> start)}
     this.codepage = 'windows-1252';
@@ -269,6 +271,7 @@ class RtfReader {
       }
     }
     if (s.dest === 'skip') return;
+    if (s.dest === 'listlevel' && this.listLevelWord(s.level, name, param, on)) return;
     switch (name) {
       // document
       case 'ansicpg': if (param > 0) this.codepage = param === 65001 ? 'utf-8' : `windows-${param}`; break;
@@ -475,7 +478,11 @@ class RtfReader {
       case 'list': if (parentDest === 'listtable') { s.dest = 'list'; s.owner = true; s.list = { id: 0, levels: [] }; return true; } break;
       case 'listlevel': if (parentDest === 'list') { s.dest = 'listlevel'; s.owner = true; s.level = { format: 'decimal', start: 1 }; s.list = this.stack[this.stack.length - 1].list; return true; } break;
       case 'listoverride': if (parentDest === 'listoverridetable') { s.dest = 'listoverride'; s.owner = true; s.override = { listid: 0, ls: 0 }; return true; } break;
-      case 'leveltext': case 'levelnumbers': case 'listname': case 'liststylename': s.dest = 'skip'; return true;
+      case 'leveltext': case 'levelnumbers':
+        if (parentDest === 'listlevel') { s.dest = name; s.level[name === 'leveltext' ? 'textRaw' : 'numbersRaw'] = ''; return true; }
+        s.dest = 'skip';
+        return true;
+      case 'listname': case 'liststylename': s.dest = 'skip'; return true;
       case 'f':
         if (parentDest === 'fonttbl') {
           s.dest = 'font';
@@ -724,6 +731,11 @@ class RtfReader {
         if (s.pict.size <= MAX_PICTURE * 2) s.pict.hex.push(hex);
         return;
       }
+      case 'leveltext': case 'levelnumbers': {
+        const key = s.dest === 'leveltext' ? 'textRaw' : 'numbersRaw';
+        if (s.level[key].length < 200) s.level[key] += str;
+        return;
+      }
       case 'title': case 'atrfstart': case 'atrfend': case 'atnauthor': case 'atnid': case 'atnref': case 'atndate': case 'atnparent':
         if (s.textBuf.length < 1000) s.textBuf += str;
         return;
@@ -888,12 +900,54 @@ class RtfReader {
 
   // ---- lists --------------------------------------------------------------
 
+  // The control words of a \listlevel that describe its look.
+  listLevelWord(level, name, param, on) {
+    switch (name) {
+      case 'levelfollow': level.follow = ['tab', 'space', 'nothing'][param] || 'tab'; return true;
+      case 'leveljc': case 'leveljcn': level.align = ['left', 'center', 'right'][param] || 'left'; return true;
+      case 'levellegal': level.legal = on; return true;
+      case 'fi': level.fi = param || 0; return true;
+      case 'li': case 'lin': level.li = param || 0; return true;
+      case 'f': level.fontIndex = param ?? 0; return true;
+      case 'b': level.bold = on; return true;
+      case 'cf': level.colorIndex = param ?? 0; return true;
+      case 'fs': if (param > 0) level.size = param / 2; return true;
+      default: return false;
+    }
+  }
+
+  // A definition (see lists.js) from the levels of an RTF list.
+  listDefinition(levels) {
+    return Array.from({ length: MAX_LEVELS }, (_, i) => {
+      const l = levels[i];
+      if (!l) return defaultLevel(i, levels[0]?.format === 'bullet');
+      const raw = l.textRaw || '';
+      const length = raw.charCodeAt(0) || 0;
+      const body = [...raw.slice(1, 1 + length)];
+      const numbers = new Set([...(l.numbersRaw || '')].map((c) => c.charCodeAt(0)));
+      let text;
+      if (l.format === 'bullet') {
+        text = body.join('').replace(/;$/, '') || '•';
+      } else {
+        text = body.map((c, k) => (numbers.has(k + 1) && c.charCodeAt(0) < MAX_LEVELS ? `%${c.charCodeAt(0) + 1}` : c)).join('');
+        if (!raw) text = `%${i + 1}.`;
+      }
+      const indent = l.li !== undefined ? l.li / 20 : undefined;
+      const pos = indent !== undefined ? indent + (l.fi || 0) / 20 : undefined;
+      const font = l.fontIndex !== undefined ? this.fonts.get(l.fontIndex)?.name || '' : '';
+      return cleanLevel({
+        format: l.format, text, start: l.start ?? 1, align: l.align, follow: l.follow, legal: !!l.legal,
+        pos, indent, font, bold: !!l.bold, color: l.colorIndex ? this.colors[l.colorIndex] || '' : '', size: l.size || 0,
+      }, i, l.format === 'bullet');
+    });
+  }
+
   listInfo(pa) {
     if (pa.ls > 0) {
       const o = this.overrides.get(pa.ls);
       const levels = o ? this.lists.get(o.listid) : null;
       const level = levels?.[pa.ilvl] || { format: 'bullet', start: 1 };
-      return { key: `ls${pa.ls}`, format: level.format, start: level.start ?? 1 };
+      return { key: `ls${pa.ls}`, format: level.format, start: level.start ?? 1, levels };
     }
     if (pa.pnType) return { key: `pn${pa.pnType === 'bullet' ? 'b' : 'n'}`, format: pa.pnType, start: 1 };
     return null;
@@ -908,11 +962,16 @@ class RtfReader {
     let top = lists[lists.length - 1];
     if (!top || top.level < level) {
       const list = el(ordered ? 'ol' : 'ul');
+      if (info.levels && !(top && top.item)) {
+        list.dataset.list = definitionToString(shiftDefinition(this.listDefinition(info.levels), level));
+        if (this.seenLists.has(info.key)) list.dataset.continue = '';
+        this.seenLists.add(info.key);
+      }
       if (ordered) {
         list.style.listStyleType = info.format;
         const done = this.listCounters.get(`${info.key}:${level}`) || 0;
         const start = info.start + done;
-        if (start !== 1) list.setAttribute('start', String(start));
+        if (start !== 1 && !list.hasAttribute('data-continue')) list.setAttribute('start', String(start));
       }
       if (top && top.item) top.item.append(list);
       else target.holder.append(list);

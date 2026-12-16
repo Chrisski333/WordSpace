@@ -6,6 +6,8 @@
 // properties is kept. Scripts, event handlers, frames, forms and references to the network are
 // dropped, so a document cannot run code or load anything from the internet.
 
+import { definitionToString, parseDefinition, stripListRendering } from './lists.js';
+
 const KEEP = new Set([
   'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH',
   'COLGROUP', 'COL', 'CAPTION', 'IMG', 'A', 'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'INS',
@@ -166,6 +168,14 @@ function copyAttributes(from, to, tag, depth = 0) {
     } else if (name === 'start' && tag === 'OL') {
       const n = parseInt(value, 10);
       if (Number.isFinite(n) && Math.abs(n) < 100000) to.setAttribute('start', String(n));
+    } else if (name === 'data-list' && (tag === 'OL' || tag === 'UL')) {
+      const levels = parseDefinition(value);
+      if (levels) to.setAttribute('data-list', definitionToString(levels));
+    } else if (name === 'data-continue' && (tag === 'OL' || tag === 'UL')) {
+      to.setAttribute('data-continue', '');
+    } else if (name === 'value' && tag === 'LI') {
+      const n = parseInt(value, 10);
+      if (Number.isFinite(n) && n >= 0 && n < 100000) to.setAttribute('value', String(n));
     } else if (name === 'type' && tag === 'OL' && /^[1aAiI]$/.test(value)) {
       to.setAttribute('type', value);
     } else if (name === 'class') {
@@ -258,6 +268,7 @@ export function cleanForSave(root) {
     pushed.removeAttribute('data-pm');
     if (!pushed.getAttribute('style')) pushed.removeAttribute('style');
   }
+  stripListRendering(clone);
   for (const node of clone.querySelectorAll('.ws-cell-selected')) {
     node.classList.remove('ws-cell-selected');
     if (!node.className) node.removeAttribute('class');
