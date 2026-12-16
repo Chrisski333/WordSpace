@@ -14,7 +14,7 @@ import { columnsFromDocx, wrapSections } from '../columns.js';
 import { featuresToCss } from '../typography.js';
 import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
-import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
+import { StyleSet, builtInStyles, blankStyle, builtInIdOf, isBuiltIn, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { MAX_LEVELS, cleanLevel, defaultLevel, definitionToString, formatFromDocx, shiftDefinition } from '../lists.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
@@ -34,12 +34,13 @@ const HIGHLIGHT = {
   darkBlue: '#000080', darkCyan: '#008080', darkGreen: '#008000', darkMagenta: '#800080', darkRed: '#800000',
   darkYellow: '#808000', darkGray: '#808080', lightGray: '#c0c0c0', black: '#000000', white: '#ffffff',
 };
+// CSS list styles of the list formats (lists.js), for other programs reading the HTML
 const NUMBER_FORMATS = {
-  decimal: 'decimal', decimalZero: 'decimal-leading-zero', lowerLetter: 'lower-alpha', upperLetter: 'upper-alpha',
-  lowerRoman: 'lower-roman', upperRoman: 'upper-roman',
+  decimal: 'decimal', 'decimal-leading-zero': 'decimal-leading-zero', 'lower-alpha': 'lower-alpha', 'upper-alpha': 'upper-alpha',
+  'lower-roman': 'lower-roman', 'upper-roman': 'upper-roman',
 };
-const PLAIN_STYLES = new Set(['footnote text', 'endnote text', 'list paragraph', 'header', 'footer',
-  'footnotetext', 'endnotetext', 'listparagraph']);
+// Styles shown by where the paragraph is (notes, header, footer), not by data-style
+const PLAIN_STYLES = new Set(['footnoteText', 'endnoteText', 'header', 'footer']);
 const NOTE_FORMATS = { decimal: 'arabic', upperRoman: 'roman', lowerRoman: 'roman', lowerLetter: 'lower', upperLetter: 'upper', chicago: 'symbols' };
 const PAGE_FORMATS = { decimal: 'arabic', upperRoman: 'roman', lowerRoman: 'lowerRoman', lowerLetter: 'lower', upperLetter: 'upper' };
 
@@ -225,6 +226,16 @@ function paraProps(pPr) {
     const fill = color(attr(shd, 'fill'));
     if (fill) p.background = fill;
   }
+  const contextual = toggle(pPr, 'contextualSpacing');
+  if (contextual !== undefined) p.contextual = contextual;
+  const bdr = child(pPr, 'pBdr');
+  if (bdr) {
+    const on = (side) => { const b = child(bdr, side); return b && !['nil', 'none'].includes(attr(b, 'val')) ? b : null; };
+    const top = on('top'), bottom = on('bottom'), left = on('left') || on('start'), right = on('right') || on('end');
+    p.border = top && bottom && left && right ? 'box' : top && bottom ? 'top-bottom' : bottom ? 'bottom' : '';
+    const c = color(attr(bottom || top || left || right, 'color'));
+    if (c) p.borderColor = c;
+  }
   p.runProps = runProps(child(pPr, 'rPr'));
   return p;
 }
@@ -245,6 +256,7 @@ class DocxReader {
     this.notes = { foot: new Map(), end: new Map() };
     this.styleMap = new Map();     // Word style id -> {tag, id}
     this.headingsTaken = new Set();
+    this.builtInTaken = new Set();
     this.stylesRoot = null;
     this.styleSet = new StyleSet();
     this.themeFonts = { major: '', minor: '' };
@@ -350,7 +362,8 @@ class DocxReader {
 
     await this.readTheme(target('/theme'));
     this.readStyles(parseXml(await this.zip.text(target('/styles') || 'word/styles.xml')));
-    this.readNumbering(parseXml(await this.zip.text(target('/numbering') || 'word/numbering.xml')));
+    const numberingPath = target('/numbering') || 'word/numbering.xml';
+    await this.readNumbering(parseXml(await this.zip.text(numberingPath)), numberingPath);
     const settings = parseXml(await this.zip.text(target('/settings') || 'word/settings.xml'));
     this.noteFormats = defaultNoteFormats();
     const footPr = child(settings, 'footnotePr');
@@ -429,7 +442,7 @@ class DocxReader {
       if (!id) continue;
       this.styles.set(id, {
         type: attr(s, 'type'), name: val(s, 'name') || id, basedOn: val(s, 'basedOn'),
-        p: paraProps(child(s, 'pPr')), r: runProps(child(s, 'rPr')), isDefault: attr(s, 'default') === '1',
+        p: paraProps(child(s, 'pPr')), r: runProps(child(s, 'rPr')), isDefault: attr(s, 'default') === '1', quick: !!child(s, 'qFormat'),
       });
     }
     // Normal and the headings become WordSpace's built-in styles.
@@ -443,6 +456,15 @@ class DocxReader {
         this.headingsTaken.add(level);
         this.setStyle(`heading${level}`, id);
       }
+    }
+    // the other built-in styles of Word (Title, Quote, Strong, footnote text, ...)
+    for (const [id, s] of this.styles) {
+      if (this.styleMap.has(id) || (s.type !== 'paragraph' && s.type !== 'character')) continue;
+      const ours = builtInIdOf(s.name) || builtInIdOf(id);
+      if (!ours || /^heading|^normal$/.test(ours) || this.builtInTaken.has(ours)) continue;
+      if (builtInStyles().find((b) => b.id === ours).type !== s.type) continue;
+      this.builtInTaken.add(ours);
+      this.setStyle(ours, id);
     }
   }
 
@@ -463,16 +485,30 @@ class DocxReader {
     return { ...base, ...withoutUndefined(s.r) };
   }
 
-  // Makes a WordSpace style from a Word paragraph style.
+  // Makes a WordSpace style from a Word paragraph or character style.
   setStyle(ourId, wordId) {
+    const s = this.styles.get(wordId);
+    const base = builtInStyles().find((b) => b.id === ourId) || blankStyle({ quick: !!s?.quick });
+    const name = isBuiltIn(ourId) ? '' : (s?.name || ourId).slice(0, 64);
+    if (s?.type === 'character') {
+      const r = this.resolveCharacterStyle(wordId);
+      const style = blankStyle({
+        id: ourId, name, type: 'character', quick: base.quick, size: r.size || 0, after: 0, lineHeight: 100,
+        family: this.fontOf(r) || '', bold: !!r.bold, italic: !!r.italic, underline: !!r.underline && r.underline !== 'none',
+        color: r.color && r.color !== 'auto' ? r.color : '', spacing: r.spacing || 0, smallCaps: !!r.smallCaps, allCaps: !!r.caps,
+        shading: r.background || '', vertAlign: r.vertAlign === 'superscript' ? 'super' : r.vertAlign === 'subscript' ? 'sub' : '',
+      });
+      this.styleSet.set(style);
+      this.styleMap.set(wordId, { tag: 'SPAN', id: ourId, wordId, character: true });
+      return;
+    }
     const p = this.resolveParagraphStyle(wordId);
     const r = p.runProps;
-    const base = builtInStyles().find((b) => b.id === ourId) || builtInStyles()[0];
-    const s = this.styles.get(wordId);
     const style = {
       ...base,
       id: ourId,
-      name: base.id === ourId ? '' : (s?.name || ourId).slice(0, 64),
+      name,
+      type: 'paragraph',
       headingLevel: /^heading\d$/.test(ourId) ? Number(ourId.slice(7)) : 0,
       family: this.fontOf(r) || '',
       size: r.size || 11,
@@ -482,26 +518,45 @@ class DocxReader {
       before: p.before ?? 0, after: p.after ?? 0,
       // Word's "auto" 240 is single spacing, like WordSpace's 100 %
       lineHeight: p.lineHeight || (p.lineExact ? Math.round(p.lineExact / ((r.size || 11) * SINGLE_LINE) * 100) : 100),
-      indent: p.indent || 0, firstLine: p.firstLine || 0,
+      indent: p.indent || 0, firstLine: p.firstLine || 0, right: p.indentRight || 0,
+      spacing: r.spacing || 0, smallCaps: !!r.smallCaps, allCaps: !!r.caps,
+      border: p.border || '', borderColor: p.border ? p.borderColor || '' : '', shading: p.background || '',
+      contextual: !!p.contextual,
     };
     this.styleSet.set(style);
     this.styleMap.set(wordId, { tag: style.headingLevel ? `H${style.headingLevel}` : 'P', id: ourId, wordId });
   }
 
+  // Our id of another Word style; WordSpace's own styles keep their id ("WScustom1").
+  ourIdOf(wordId) {
+    if (/^WS[A-Za-z0-9_-]+$/.test(wordId) && !this.styleSet.get(wordId.slice(2))) return wordId.slice(2, 42);
+    return `w-${wordId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'style'}`;
+  }
+
+  // The WordSpace character style of a Word character style (null: none or one shown by its element).
+  characterStyle(wordId) {
+    const s = wordId && this.styles.get(wordId);
+    if (!s || s.type !== 'character') return null;
+    if (!this.styleMap.has(wordId)) {
+      if (this.styleSet.styles.length >= 200 || /^DefaultParagraphFont$/i.test(wordId) || /^default paragraph font$/i.test(s.name)) return null;
+      this.setStyle(this.ourIdOf(wordId), wordId);
+    }
+    const id = this.styleMap.get(wordId).id;
+    return ['hyperlink', 'footnoteReference', 'endnoteReference'].includes(id) ? null : id;
+  }
+
   // The tag and WordSpace style of a paragraph with the given Word style.
   paragraphStyle(wordId) {
     const id = wordId && this.styles.has(wordId) ? wordId : this.normalId;
-    if (this.styleMap.has(id)) return this.styleMap.get(id);
+    if (this.styleMap.has(id) && !this.styleMap.get(id).character) {
+      const mapped = this.styleMap.get(id);
+      // the styles of notes, headers and footers apply there by themselves
+      return PLAIN_STYLES.has(mapped.id) ? { tag: 'P', id: 'normal', wordId: id } : mapped;
+    }
     const level = headingLevel(id, this.styles.get(id)?.name || '', this.resolveParagraphStyle(id).outline);
     if (level) return { tag: `H${level}`, id: `heading${level}`, wordId: id };
-    // Word's styles for notes, list items, headers and footers are normal paragraphs in WordSpace
-    if (PLAIN_STYLES.has((this.styles.get(id)?.name || id).toLowerCase())) {
-      const plain = { tag: 'P', id: 'normal', wordId: id };
-      this.styleMap.set(id, plain);
-      return plain;
-    }
     // another style: a style of its own in WordSpace
-    const ourId = `w-${id.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'style'}`;
+    const ourId = this.ourIdOf(id);
     if (this.styleSet.styles.length < 200) {
       this.setStyle(ourId, id);
       return this.styleMap.get(id);
@@ -517,8 +572,25 @@ class DocxReader {
 
   // ---- numbering ----------------------------------------------------------
 
-  readNumbering(root) {
+  async readNumbering(root, path) {
     if (!root) return;
+    // picture bullets: id -> data URL
+    const pictures = new Map();
+    const picBullets = children(root, 'numPicBullet');
+    if (picBullets.length) {
+      const rels = await this.rels_(path);
+      for (const pb of picBullets.slice(0, 50)) {
+        const blip = pb.getElementsByTagNameNS('*', 'blip')[0];
+        const imagedata = pb.getElementsByTagNameNS('*', 'imagedata')[0];
+        const id = blip ? attr(blip, 'embed') : imagedata ? attr(imagedata, 'id') : null;
+        const rel = id ? rels.get(id) : null;
+        if (!rel || rel.external || !this.zip.has(rel.target)) continue;
+        const type = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif' }[rel.target.split('.').pop().toLowerCase()];
+        const entry = this.zip.entries.get(this.zip.find(rel.target));
+        if (!type || entry.size > 140000) continue;
+        pictures.set(attr(pb, 'numPicBulletId'), `data:${type};base64,${base64(await this.zip.read(rel.target))}`);
+      }
+    }
     for (const a of children(root, 'abstractNum')) {
       const levels = new Map();
       for (const lvl of children(a, 'lvl')) {
@@ -529,8 +601,15 @@ class DocxReader {
         const hanging = twip('hanging') ?? (twip('firstLine') !== null ? -twip('firstLine') : null);
         const color = attr(child(rPr, 'color'), 'val');
         const size = num(attr(child(rPr, 'sz'), 'val'));
+        // Word 2010 writes custom formats ("001, 002, 003, ...") inside mc:AlternateContent
+        const choice = child(child(lvl, 'AlternateContent'), 'Choice');
+        const numFmt = child(lvl, 'numFmt') || child(choice, 'numFmt');
+        const on = (name) => !!child(rPr, name) && !['0', 'false'].includes(attr(child(rPr, name), 'val'));
+        const restart = num(val(lvl, 'lvlRestart'));
         levels.set(num(attr(lvl, 'ilvl'), 0), {
-          format: val(lvl, 'numFmt') || 'decimal', text: val(lvl, 'lvlText') || '', start: num(val(lvl, 'start'), 1),
+          format: formatFromDocx(attr(numFmt, 'val') || 'decimal', attr(numFmt, 'format')), text: val(lvl, 'lvlText') || '', start: num(val(lvl, 'start'), 1),
+          picture: pictures.get(val(lvl, 'lvlPicBulletId')) || '',
+          italic: on('i'), restart,
           font: attr(child(rPr, 'rFonts'), 'ascii') || attr(child(rPr, 'rFonts'), 'hAnsi') || '',
           align: { center: 'center', right: 'right', end: 'right' }[val(lvl, 'lvlJc')] || 'left',
           follow: { space: 'space', nothing: 'nothing' }[val(lvl, 'suff')] || 'tab',
@@ -562,11 +641,13 @@ class DocxReader {
       const lvl = abstract?.get(level);
       const d = defaultLevel(level, !lvl || lvl.format === 'bullet');
       if (!lvl) return d;
-      const format = formatFromDocx(lvl.format);
+      const format = lvl.format;
       const indent = lvl.indent ?? d.indent;
+      const picture = format === 'bullet' ? lvl.picture : '';
       return cleanLevel({
-        format, text: lvl.text, start: n.overrides.get(level) ?? lvl.start, align: lvl.align, follow: lvl.follow, legal: lvl.legal,
-        font: lvl.font, color: lvl.color, bold: lvl.bold, size: lvl.size, indent, pos: indent - (lvl.hang ?? (indent - d.pos >= 0 ? 18 : 0)),
+        format, text: picture ? '•' : lvl.text, start: n.overrides.get(level) ?? lvl.start, align: lvl.align, follow: lvl.follow, legal: lvl.legal,
+        font: picture ? '' : lvl.font, color: lvl.color, bold: lvl.bold, italic: lvl.italic, size: lvl.size, picture,
+        restart: lvl.restart ?? level, indent, pos: indent - (lvl.hang ?? (indent - d.pos >= 0 ? 18 : 0)),
       }, level);
     });
   }
@@ -671,7 +752,8 @@ class DocxReader {
       const v = paragraph.style.getPropertyValue(p);
       if (v) li.style.setProperty(p, v);
     }
-    if (paragraph.dataset.style) li.dataset.style = paragraph.dataset.style;
+    // List Paragraph only gives the indent, which the list has itself
+    if (paragraph.dataset.style && paragraph.dataset.style !== 'listParagraph') li.dataset.style = paragraph.dataset.style;
     while (paragraph.firstChild) li.append(paragraph.firstChild);
     top.list.append(li);
     top.item = li;
@@ -797,11 +879,17 @@ class DocxReader {
   async run(r, out, state) {
     const rPr = child(r, 'rPr');
     const direct = runProps(rPr);
-    const props = { ...(direct.rStyle ? this.resolveCharacterStyle(direct.rStyle) : {}), ...withoutUndefined(direct) };
+    const charStyle = this.characterStyle(direct.rStyle);
+    // a run with a character style of WordSpace only keeps its direct formatting
+    const props = { ...(direct.rStyle && !charStyle ? this.resolveCharacterStyle(direct.rStyle) : {}), ...withoutUndefined(direct) };
     if (props.hidden) return;
     let target = out;
     const spanFor = () => {
-      const span = styledSpan(props, state.base, this);
+      let span = styledSpan(props, state.base, this);
+      if (charStyle) {
+        span ||= document_createElement('span');
+        span.dataset.style = charStyle;
+      }
       if (span) out.append(span);
       return span || out;
     };

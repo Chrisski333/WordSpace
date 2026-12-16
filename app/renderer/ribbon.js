@@ -68,6 +68,22 @@ export class Ribbon {
     return node;
   }
 
+  // A split button for a colour (text colour, highlight): the main part applies the colour shown
+  // in the bar below the icon, the arrow calls open(anchor). Returns {node, setColor(color)}.
+  colorButton(id, open) {
+    const command = this.command(id);
+    const main = this.button(id, 'small');
+    const bar = el('span', { class: 'rb-color-bar' });
+    main.append(bar);
+    const arrow = el('button', {
+      type: 'button', class: 'rb-button rb-small rb-split-arrow', title: command.label, 'aria-label': `${command.label} ▾`,
+      onmousedown: (e) => e.preventDefault(),
+      onclick: () => open(node),
+    }, '▾');
+    const node = el('span', { class: 'rb-split', 'data-command': id }, main, arrow);
+    return { node, setColor: (color) => { bar.style.background = color || 'transparent'; } };
+  }
+
   // A large button that opens a menu. items: function returning popup menu items.
   menuButton(iconName, label, items, large = true) {
     const node = el('button', {

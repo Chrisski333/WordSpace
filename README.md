@@ -1,10 +1,10 @@
-# WordSpace 0.3.1
+# WordSpace 0.3.2
 
 Textverarbeitung aus der Office-Suite **PAD Office**, geschrieben mit Electron, HTML und JavaScript.
 WordSpace ist der Nachfolger von TextPAD (C++/Qt) und übernimmt dessen Oberfläche und Funktionen
 schrittweise. Lizenz: GNU General Public License v3 oder neuer.
 
-> **Status:** Version 0.3.1 (frühe Entwicklungsversion, erste Etappe der Umstellung auf Electron).
+> **Status:** Version 0.3.2 (frühe Entwicklungsversion, erste Etappe der Umstellung auf Electron).
 > Die Grundfunktionen sind vorhanden; was aus TextPAD noch fehlt, steht unter „Noch offen“.
 
 ## Starten und bauen
@@ -31,7 +31,7 @@ signiert: Unter Windows erscheint beim ersten Start die SmartScreen-Warnung („
 
 Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind).
 
-## Funktionen (Stand 0.3.1)
+## Funktionen (Stand 0.3.2)
 
 | Bereich | Stand |
 |---|---|
@@ -47,7 +47,9 @@ Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind
 | Zeichenformat: Schriftart (Liste der installierten Schriften), Größe, fett, kursiv, unterstrichen, durchgestrichen, hoch-/tiefgestellt, Kapitälchen, Unterschneidung, Zeichenabstand, Schrift- und Markierungsfarbe; Schriftart-Dialog (Strg+D) mit Unterstreichungsart und -farbe, überstrichen, Groß-/Kleinschreibung, Skalierung und OpenType-Funktionen: Ligaturen, Ziffernformen und -abstand, Stilsätze 1–20, kontextbezogene Alternativen, Brüche, Ordinalzeichen, Null mit Schrägstrich, Zierbuchstaben, Formen für Großbuchstaben (gespeichert in `.wsd`/`.txtp` und DOCX) | umgesetzt |
 | Absatzformat: Ausrichtung, Zeilenabstand, Abstand vor/nach, Einzüge | umgesetzt |
 | Listen wie in Word: Bibliotheken für Aufzählungszeichen, Nummerierung und mehrstufige Listen (Teilschaltflächen im Menüband), „Neues Aufzählungszeichen definieren“ (Symbol, Schrift, Farbe), „Neues Zahlenformat definieren“ (Zahlenformat, Text um die Nummer, Ausrichtung), „Neue mehrstufige Liste definieren“ (9 Ebenen: Format, Startwert, Nummern übergeordneter Ebenen, rechtliche Nummerierung, Ausrichtung, Einzug, Zeichen nach der Nummer, Schrift, fett, Farbe, Größe), Listeneinzüge anpassen, Listenebene ändern, Nummerierungswert festlegen, neu beginnen mit 1 / Nummerierung fortsetzen (auch über Absätze hinweg), Tab/Umschalt+Tab, Eingabe in leerem Element beendet die Liste, Rücktaste entfernt die Nummer, automatische Listen beim Tippen; Einfügen von Text und Listen in Listen ohne überlagerte Nummern; Definitionen bleiben in `.wsd`/`.txtp`, DOCX, ODT, RTF und HTML erhalten | umgesetzt |
-| Formatvorlagen: *Standard*, *Überschrift 1–6* und eigene Vorlagen; erstellen, ändern, löschen | umgesetzt |
+| Formatvorlagen wie in Word: *Standard*, *Kein Leerraum*, *Überschrift 1–6*, *Titel*, *Untertitel*, *Zitat*, *Intensives Zitat*, *Listenabsatz*, *Beschriftung*, *Fußnotentext*, *Endnotentext*, *Kopfzeile*, *Fußzeile*; Zeichenformatvorlagen *Schwache Hervorhebung*, *Hervorhebung*, *Intensive Hervorhebung*, *Fett*, *Schwacher/Intensiver Verweis*, *Buchtitel*, *Fußnoten-/Endnotenzeichen*, *Link*; eigene Absatz- und Zeichenvorlagen; Formatvorlagenkatalog mit Vorschau, Dialog „Formatvorlage ändern“ (Schrift, Kapitälchen/Großbuchstaben, Zeichenabstand, Ausrichtung, Abstände, Einzüge, Rahmen, Schattierung, „Keinen Abstand zwischen Absätzen gleicher Formatierung“, Vorschau); Vorlagen bleiben in `.wsd`/`.txtp`, DOCX, ODT und RTF erhalten (Word- und LibreOffice-Namen werden erkannt) | umgesetzt (0.3.2) |
+| Farbauswahl wie in Word: Designfarben mit Abstufungen (heller/dunkler), Standardfarben, zuletzt verwendete Farben, „Automatisch“/„Keine Farbe“, Dialog „Weitere Farben“ mit Wabenpalette und benutzerdefinierten Farben (RGB/HSL, Hex); für Schrift-, Unterstreichungs-, Zellen-, Rahmen-, Form- und Listenfarben | umgesetzt (0.3.2) |
+| Weitere Listenformate wie in Word: 01/001/0001, 1st, Eins, Erste (in allen sieben Sprachen), ①, Chicago-Symbole; Bildaufzählungszeichen, kursive Nummern, „Liste neu beginnen nach“ | umgesetzt (0.3.2; RTF kennt kein Format 001 und speichert es als 01) |
 | Tabellen: einfügen (Raster), Zeilen/Spalten einfügen und löschen, Zellen verbinden und teilen, Spaltenbreite, Zeilenhöhe, Zellfarbe, Rahmen, vertikale Ausrichtung, Kopfzeile wiederholen, Export als XLSX, ODS, XLS (Excel 97–2003) und CSV mit Zahlen, verbundenen Zellen, Zellfarben und fetter Kopfzeile | umgesetzt |
 | Bilder: einfügen, Größe, drehen, spiegeln, zuschneiden, Textumfluss; Formen (Rechteck, Ellipse, Dreieck, Raute, Stern, Pfeil) als Bild | umgesetzt |
 | Links, Inhaltsverzeichnis aus den Überschriften (erneut ausführen aktualisiert es) | umgesetzt |

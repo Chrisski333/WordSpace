@@ -5,10 +5,11 @@
 // (backstage), the status bar and the file formats.
 
 import { chooseLanguage, language, loadLanguage, t, plain } from './i18n.js';
-import { el, icon, dialog, message, confirm, prompt, pickColor, popupMenu, runFromMenu, toast, okCancel } from './ui.js';
+import { el, icon, dialog, message, confirm, prompt, popupMenu, runFromMenu, toast, okCancel } from './ui.js';
 import { Editor, placeCaret } from './editor.js';
 import { PageView, PAPER_SIZES, defaultHeaderFooter, defaultPage } from './pages.js';
 import { Ribbon, matchesShortcut } from './ribbon.js';
+import { colorPalette, normalizeColor } from './colors.js';
 import { DEFAULT_FONT, StyleSet, isBuiltIn, quoteFamily, SINGLE_LINE } from './styles.js';
 import { CONTENT_CSS } from './content-css.js';
 import { FormatError, parseTxtp, writeTxtp } from './formats/txtp.js';
@@ -18,7 +19,7 @@ import { applyColumns, columnsDialog, equalColumns, isSection, narrowColumns, pa
 import { Library, makeCite, markCitations, parseCite, updateDocument as updateCitations } from './bibliography.js';
 import { citationDialog, libraryDialog } from './bibliography-ui.js';
 import { BULLET_LIBRARY, MAX_LEVELS, MULTILEVEL_LIBRARY, NUMBER_LIBRARY, cleanLevel, defaultLevel, definitionOf, formatListNumber, levelOf,
-  continuedLists, markerText, promoteItem, demoteItem, setDefinition, topList } from './lists.js';
+  continuedLists, markerText, promoteItem, demoteItem, setDefinition, setListLanguage, topList } from './lists.js';
 import { bulletDialog, indentDialog, multilevelDialog, numberFormatDialog, numberingValueDialog } from './lists-ui.js';
 import { AUDIO_EXTENSIONS, MAX_MEDIA_SIZE, MediaPlayer, MediaStore, VIDEO_EXTENSIONS, isVideoFile, posterOf } from './media.js';
 import { CODE_EXTENSIONS, CodeView, languageName, languageOf } from './code.js';
@@ -76,6 +77,7 @@ async function main() {
   info = await ws.info();
   settings = await ws.getSettings();
   await loadLanguage(chooseLanguage(settings.language, info.systemLocale));
+  setListLanguage((settings.spellLanguages || [])[0] || language());
   doc.name = t('Untitled');
   document.body.dataset.platform = info.platform;
   ws.setMenuLabels({
@@ -154,7 +156,8 @@ async function loadFonts() {
 
 function applyStyles() {
   const normal = doc.styles.get('normal');
-  styleElement.textContent = CONTENT_CSS + '\n' + doc.styles.css('#editor') + '\n' +
+  styleElement.textContent = CONTENT_CSS + '\n' +
+    doc.styles.css('#editor', { notes: '#notes-layer', header: '.sheet-header', footer: '.sheet-footer' }) + '\n' +
     noteCss('#editor', view.noteFormats) + '\n' +
     `#notes-layer { font-family: ${normal.family ? quoteFamily(normal.family) + ', ' : ''}${DEFAULT_FONT}; }`;
 }
@@ -269,8 +272,8 @@ function buildCommands() {
       { checked: () => currentStyle()?.fontKerning !== 'none' }),
     spacing: cmd(t('Character spacing...'), 'spacing', () => characterSpacing()),
     fontDialog: cmd(t('Font...'), 'fontdialog', () => openFontDialog(), { shortcut: 'Mod+D' }),
-    textColor: cmd(t('Text color...'), 'textcolor', () => chooseTextColor()),
-    highlight: cmd(t('Highlight'), 'highlight', () => chooseHighlight()),
+    textColor: cmd(t('Font color'), 'textcolor', () => editor.setInlineStyle('color', lastTextColor)),
+    highlight: cmd(t('Highlight'), 'highlight', () => editor.setInlineStyle('background-color', lastHighlight)),
 
     alignLeft: cmd(t('Align left'), 'alignleft', align('left'), { checked: isAlign('left'), shortcut: 'Mod+L' }),
     alignCenter: cmd(t('Center'), 'aligncenter', align('center'), { checked: isAlign('center'), shortcut: 'Mod+E' }),
@@ -439,14 +442,18 @@ function buildRibbon() {
 
   styleGallery = el('div', { class: 'style-gallery' });
   fillStyleGallery();
-  const moreStyles = el('button', { type: 'button', class: 'rb-button rb-small', title: t('More styles'),
+  const moreStyles = el('button', { type: 'button', class: 'rb-button rb-small style-more', title: t('More styles'),
     onmousedown: (e) => e.preventDefault(), onclick: () => popupMenu(moreStyles, styleMenu()) }, icon('chevrondown', 16));
 
+  textColorButton = ribbon.colorButton('textColor', (anchor) => chooseTextColor(anchor));
+  textColorButton.setColor(lastTextColor);
+  highlightButton = ribbon.colorButton('highlight', (anchor) => chooseHighlight(anchor));
+  highlightButton.setColor(lastHighlight);
   ribbon.addTab('home', t('Home'), [
     { label: t('Undo'), items: [{ rows: [['undo'], ['redo']] }] },
     { label: t('Clipboard'), items: ['paste', { small: ['cut', 'copy', 'selectAll'] }] },
     { label: t('Font'), items: [{ rows: [[fontBox, sizeBox, 'spacing', 'fontDialog'],
-      ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'smallCaps', 'kerning', 'textColor', 'highlight']] }] },
+      ['bold', 'italic', 'underline', 'strike', 'subscript', 'superscript', 'smallCaps', 'kerning', textColorButton.node, highlightButton.node]] }] },
     { label: t('Paragraph'), items: [{ rows: [[ribbon.splitButton('bullets', () => bulletMenu()), ribbon.splitButton('numbers', () => numberMenu()), ribbon.item(multiLevel), 'indentLess', 'indentMore', lineSpacingIcon, lineSpacingBox],
       ['alignLeft', 'alignCenter', 'alignRight', 'alignJustify']] }] },
     { label: t('Styles'), items: [styleGallery, moreStyles] },
@@ -552,37 +559,53 @@ function fillFontBox() {
   if (current) fontBox.value = current;
 }
 
+function styleSample(style, max = 15) {
+  const sample = el('span', { class: 'style-sample', style: {
+    fontFamily: style.family ? `${quoteFamily(style.family)}, ${DEFAULT_FONT}` : '', fontWeight: style.bold ? 'bold' : 'normal',
+    fontStyle: style.italic ? 'italic' : 'normal', color: style.color || '',
+    fontSize: style.size ? `${Math.min(max, Math.max(9, style.size * 0.75))}pt` : '',
+    fontVariant: style.smallCaps ? 'small-caps' : '', textTransform: style.allCaps ? 'uppercase' : '',
+    textDecoration: style.underline ? 'underline' : '',
+  } }, 'AaBbCc');
+  return sample;
+}
+
+function applyStyle(style) {
+  if (style.type === 'character') editor.applyCharacterStyle(style.id);
+  else editor.applyParagraphStyle(style);
+  syncRibbon();
+}
+
+function styleButton(style, inMenu = false) {
+  const button = el('button', {
+    type: 'button', class: 'style-button', title: styleLabel(style),
+    onmousedown: (e) => e.preventDefault(),
+    onclick: () => (inMenu ? runFromMenu(() => applyStyle(style)) : applyStyle(style)),
+  }, styleSample(style), el('span', { class: 'style-name' }, styleLabel(style)));
+  button.dataset.style = style.id;
+  return button;
+}
+
+// The style gallery: the quick styles as in Word (the menu shows them all).
 function fillStyleGallery() {
   styleGallery.replaceChildren();
-  const shown = doc.styles.styles.filter((s) => s.headingLevel <= 3 || !isBuiltIn(s.id)).slice(0, 8);
-  for (const style of shown) {
-    const sample = el('span', { class: 'style-sample', style: {
-      fontFamily: style.family ? quoteFamily(style.family) : '', fontWeight: style.bold ? 'bold' : 'normal',
-      fontStyle: style.italic ? 'italic' : 'normal', color: style.color || '',
-      fontSize: `${Math.min(15, Math.max(9, style.size * 0.75))}pt`,
-    } }, 'AaBbCc');
-    const button = el('button', {
-      type: 'button', class: 'style-button', title: styleLabel(style),
-      onmousedown: (e) => e.preventDefault(),
-      onclick: () => {
-        editor.applyParagraphStyle(style);
-        syncRibbon();
-      },
-    }, sample, el('span', { class: 'style-name' }, styleLabel(style)));
-    button.dataset.style = style.id;
-    styleGallery.append(button);
-  }
+  for (const style of doc.styles.styles.filter((s) => s.quick).slice(0, 6)) styleGallery.append(styleButton(style));
 }
 
 function styleMenu() {
-  const items = doc.styles.styles.map((style) => ({
-    label: styleLabel(style), run: () => editor.applyParagraphStyle(style),
-    style: { fontWeight: style.bold ? 'bold' : 'normal', fontStyle: style.italic ? 'italic' : 'normal' },
-  }));
-  items.push({ separator: true });
+  const grid = el('div', { class: 'style-gallery style-gallery-full' }, doc.styles.styles.filter((s) => s.quick).map((s) => styleButton(s, true)));
+  const items = [{ element: grid }, { separator: true }];
+  const current = doc.styles.styleOf(editor.styleAtCursor()?.block);
+  const others = doc.styles.styles.filter((s) => !s.quick);
+  if (others.length) {
+    items.push({ label: t('More styles'), run: () => popupMenu(document.querySelector('.style-more') || document.body, others.map((style) => ({
+      label: styleLabel(style) + (style.type === 'character' ? '  a' : '  ¶'), run: () => applyStyle(style),
+      style: { fontWeight: style.bold ? 'bold' : 'normal', fontStyle: style.italic ? 'italic' : 'normal', color: style.color || '' },
+    }))) });
+  }
   items.push({ label: t('Create a style from the selection...'), run: () => newStyleFromSelection() });
   items.push({ label: t('Modify style...'), run: () => modifyStyle() });
-  const current = doc.styles.styleOf(editor.styleAtCursor()?.block);
+  items.push({ label: t('Clear character style'), run: () => editor.applyCharacterStyle('') });
   items.push({ label: t('Delete style'), enabled: current && !isBuiltIn(current.id), run: () => deleteStyle(current) });
   return items;
 }
@@ -592,7 +615,8 @@ async function newStyleFromSelection() {
   const cs = block ? getComputedStyle(block) : null;
   const base = doc.styles.styleOf(block);
   const style = {
-    ...base, id: doc.styles.newId(), name: t('Style %1', doc.styles.styles.length - 6), headingLevel: 0, next: 'normal',
+    ...base, id: doc.styles.newId(), name: t('Style %1', doc.styles.styles.filter((s) => !isBuiltIn(s.id)).length + 1), headingLevel: 0,
+    next: 'normal', quick: true,
   };
   if (cs) {
     style.size = Math.round(parseFloat(cs.fontSize) * 0.75 * 2) / 2;
@@ -604,7 +628,7 @@ async function newStyleFromSelection() {
   if (!result) return;
   doc.styles.set(result);
   stylesChanged();
-  editor.applyParagraphStyle(result);
+  applyStyle(doc.styles.get(result.id));
 }
 
 async function modifyStyle() {
@@ -620,7 +644,10 @@ async function modifyStyle() {
 async function deleteStyle(style) {
   if (!await confirm(t('Delete style'), t('Delete the style "%1"? Its paragraphs get the style "Normal".', styleLabel(style)))) return;
   editor.edit(() => {
-    for (const p of editor.root.querySelectorAll(`[data-style="${CSS.escape(style.id)}"]`)) delete p.dataset.style;
+    for (const p of editor.root.querySelectorAll(`[data-style="${CSS.escape(style.id)}"]`)) {
+      if (p.nodeName === 'SPAN' && p.attributes.length === 1) p.replaceWith(...p.childNodes);
+      else delete p.dataset.style;
+    }
   });
   doc.styles.remove(style.id);
   stylesChanged();
@@ -725,12 +752,29 @@ function bulletMenu() {
     const node = el('button', {
       type: 'button', class: 'list-library-item' + (current && current.text === b.text ? ' checked' : ''),
       onmousedown: (e) => e.preventDefault(),
-      onclick: () => runFromMenu(() => changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: b.text, font: b.font }))),
+      onclick: () => runFromMenu(() => changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: b.text, font: b.font, picture: '' }))),
     }, b.text);
     if (b.font) node.style.fontFamily = `"${b.font}"`;
     grid.append(node);
   }
-  items.push({ element: grid }, { separator: true });
+  items.push({ element: grid });
+  // as in Word: the bullets of the document that are not in the library (own symbols, pictures)
+  const own = documentBullets().filter((b) => b.picture || !BULLET_LIBRARY.some((x) => x.text === b.text && x.font === b.font));
+  if (own.length) {
+    const docGrid = el('div', { class: 'list-library' });
+    for (const b of own) {
+      const node = el('button', {
+        type: 'button', class: 'list-library-item' + (current && current.text === b.text && current.picture === b.picture ? ' checked' : ''),
+        onmousedown: (e) => e.preventDefault(),
+        onclick: () => runFromMenu(() => changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: b.text, font: b.font, color: b.color, picture: b.picture }))),
+      }, b.picture ? el('img', { src: b.picture, class: 'list-library-picture', alt: '' }) : b.text);
+      if (b.font) node.style.fontFamily = `"${b.font}"`;
+      if (b.color) node.style.color = b.color;
+      docGrid.append(node);
+    }
+    items.push({ element: el('div', { class: 'popup-note' }, t('Document bullets')) }, { element: docGrid });
+  }
+  items.push({ separator: true });
   items.push({ label: t('Change list level'), enabled: !!info, run: () => listLevelMenu(ribbonAnchor('bullets')) });
   items.push({ label: t('Define new bullet...'), run: () => defineBullet() });
   return items;
@@ -784,12 +828,53 @@ function applyDefinition(top, levels, area) {
   for (const list of continuedLists(top, area)) setDefinition(list, levels);
 }
 
+// The different bullets used in the lists of the document.
+function documentBullets() {
+  const seen = new Map();
+  for (const top of listArea().querySelectorAll('[data-list]')) {
+    for (const l of definitionOf(top)) {
+      if (l.format !== 'bullet') continue;
+      const key = `${l.text}|${l.font}|${l.color}|${l.picture.length}:${l.picture.slice(-32)}`;
+      if (!seen.has(key) && seen.size < 12) seen.set(key, l);
+    }
+  }
+  return [...seen.values()];
+}
+
 async function defineBullet() {
   const info = listAtCursor();
   const level = info?.level ?? 0;
   const base = info?.levels[level] || defaultLevel(level, true);
-  const result = await bulletDialog(base, level);
-  if (result) changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: result.text, font: result.font, color: result.color, align: result.align }));
+  const result = await bulletDialog(base, level, { pickPicture: pickBulletPicture });
+  if (result) {
+    changeListLevels('bullet', (old) => ({ ...old, format: 'bullet', text: result.text, font: result.font, color: result.color,
+      align: result.align, picture: result.picture }));
+  }
+}
+
+// A picture for a bullet: the chosen image as a small PNG (at most 64 pixels).
+async function pickBulletPicture() {
+  const file = await ws.pickFile([{ name: plain(t('Insert image')), extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'] }]);
+  if (!file) return null;
+  const ext = file.name.split('.').pop().toLowerCase();
+  const type = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif', bmp: 'bmp', webp: 'webp', svg: 'svg+xml' }[ext] || 'png';
+  const url = URL.createObjectURL(new Blob([file.data], { type: `image/${type}` }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, 64 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round((img.naturalWidth || 16) * scale));
+    canvas.height = Math.max(1, Math.round((img.naturalHeight || 16) * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } catch {
+    message(t('Define new bullet'), t('The picture could not be read.'));
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 async function defineNumberFormat() {
@@ -1217,10 +1302,21 @@ function scheduleOutline() {
 // Formatting commands
 // ---------------------------------------------------------------------------
 
-async function chooseTextColor() {
-  const style = currentStyle();
-  const color = await pickColor(t('Text color'), rgbToHex(style?.color) || '#000000');
-  if (color) editor.setInlineStyle('color', color);
+// The colours of the split buttons (as in Word: the last chosen colour).
+let lastTextColor = '#ff0000';
+let lastHighlight = '#ffff00';
+let textColorButton = null;
+let highlightButton = null;
+
+function chooseTextColor(anchor) {
+  colorPalette(anchor, {
+    value: rgbToHex(currentStyle()?.color) || '', title: t('Font color'),
+    onPick: (color) => {
+      lastTextColor = color;
+      textColorButton.setColor(color || '#000000');
+      editor.setInlineStyle('color', color);
+    },
+  });
 }
 
 // The highlight colours of Word, with their names.
@@ -1231,17 +1327,21 @@ const highlights = () => [
   ['#808080', t('Gray 50%')], ['#c0c0c0', t('Gray 25%')], ['#000000', t('Black')],
 ];
 
-async function chooseHighlight() {
-  const items = highlights().map(([color, name]) => ({ label: name, swatch: color, run: () => editor.setInlineStyle('background-color', color) }));
+function chooseHighlight(anchor) {
+  const current = rgbToHex(currentStyle()?.backgroundColor);
+  const pick = (color) => {
+    lastHighlight = color;
+    highlightButton.setColor(color);
+    editor.setInlineStyle('background-color', color);
+  };
+  const items = highlights().map(([color, name]) => ({ label: name, swatch: color, checked: current === color, run: () => pick(color) }));
   items.push({ separator: true });
-  items.push({ label: t('No color'), run: () => editor.setInlineStyle('background-color', 'transparent') });
-  const anchor = document.querySelector('.rb-button[aria-label="' + CSS.escape(commands.highlight.label) + '"]') || document.body;
+  items.push({ label: t('No Color'), swatch: 'transparent', run: () => pick('') });
   popupMenu(anchor, items);
 }
 
 function rgbToHex(value) {
-  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value || '');
-  return m ? '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('') : null;
+  return normalizeColor(value) || null;
 }
 
 async function characterSpacing() {
@@ -1273,7 +1373,7 @@ async function openFontDialog() {
   // Only the properties that were changed in the dialog are applied.
   const before = fontProps(current);
   for (const [p, v] of Object.entries(fontProps(r))) {
-    if (v !== '' && v !== before[p]) editor.setInlineStyle(p, v);
+    if (v !== before[p] && (v !== '' || p === 'color')) editor.setInlineStyle(p, v);
   }
 }
 
@@ -1717,18 +1817,26 @@ async function rowHeight() {
   if (cm !== null) editor.edit(() => tables.setRowHeight(cell, cm * 96 / 2.54));
 }
 
+function commandAnchor(id) {
+  return document.querySelector('.rb-button[aria-label="' + CSS.escape(commands[id].label) + '"]:not([hidden])') || document.body;
+}
+
 async function cellColor() {
   const cell = editor.currentCell();
   if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
-  const color = await pickColor(t('Cell color'), rgbToHex(getComputedStyle(cell).backgroundColor) || '#ffffff');
-  if (color) editor.edit(() => tables.setCellStyle(selectedCells(cell), { 'background-color': color }));
+  colorPalette(commandAnchor('cellColor'), {
+    value: rgbToHex(getComputedStyle(cell).backgroundColor) || '', empty: 'none', title: t('Cell color...'),
+    onPick: (color) => editor.edit(() => tables.setCellStyle(selectedCells(cell), { 'background-color': color || '' })),
+  });
 }
 
 async function borderColor() {
   const cell = editor.currentCell();
   if (!cell) return message(t('Table'), t('Place the cursor in a table first.'));
-  const color = await pickColor(t('Border color'), rgbToHex(getComputedStyle(cell).borderTopColor) || '#808080');
-  if (color) editor.edit(() => tables.setCellStyle(tables.cellsOfTable(cell), { 'border-color': color }));
+  colorPalette(commandAnchor('borderColor'), {
+    value: rgbToHex(getComputedStyle(cell).borderTopColor) || '', title: t('Border color...'),
+    onPick: (color) => editor.edit(() => tables.setCellStyle(tables.cellsOfTable(cell), { 'border-color': color || '#000000' })),
+  });
 }
 
 async function borderWidth() {
@@ -2523,6 +2631,8 @@ async function openSettings() {
   settings = await ws.setSettings(result);
   editor.autoList = settings.autoList !== false;
   editor.root.spellcheck = settings.spellcheck !== false;
+  setListLanguage((settings.spellLanguages || [])[0] || language());
+  editor.renumber();
   if (languageChanged) message(t('Language changed'), t('The new interface language takes effect after restarting WordSpace.'));
   ribbon.update();
 }

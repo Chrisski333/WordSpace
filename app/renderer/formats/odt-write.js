@@ -15,6 +15,7 @@ import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { definitionOf } from '../lists.js';
 import { defaultNoteFormats, kindOf } from '../notes.js';
+import { WORD_STYLE_NAMES, isBuiltIn } from '../styles.js';
 
 const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
   'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
@@ -25,12 +26,16 @@ const NS = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
   'xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" ' +
   'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" ' +
   'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
-  'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3"';
+  'xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" ' +
+  // WordSpace's own attributes for what ODF cannot say (other programs ignore them)
+  'xmlns:ws="urn:padoffice:wordspace:1.0" office:version="1.3"';
 const MAX_DEPTH = 20;
 const PX_PT = 0.75;
+// style:num-format of the list formats (the names LibreOffice uses for the extra formats)
 const LIST_FORMATS = {
-  decimal: '1', 'decimal-leading-zero': '1', 'lower-alpha': 'a', 'lower-latin': 'a', 'upper-alpha': 'A',
-  'upper-latin': 'A', 'lower-roman': 'i', 'upper-roman': 'I',
+  decimal: '1', 'decimal-leading-zero': '01, 02, 03, ...', 'decimal-zero3': '001, 002, 003, ...', 'decimal-zero4': '0001, 0002, 0003, ...',
+  'lower-alpha': 'a', 'lower-latin': 'a', 'upper-alpha': 'A', 'upper-latin': 'A', 'lower-roman': 'i', 'upper-roman': 'I',
+  ordinal: '1st', 'cardinal-text': 'One', 'ordinal-text': 'First', 'decimal-enclosed-circle': '①, ②, ③, ...', chicago: '*, †, ‡, §, **, ††, ...',
 };
 const NOTE_FORMATS = { arabic: '1', roman: 'I', lower: 'a', upper: 'A', symbols: '1' };
 const PAGE_FORMATS = { arabic: '1', roman: 'I', lowerRoman: 'i', lower: 'a', upper: 'A' };
@@ -115,6 +120,12 @@ function paraPropsXml(p) {
   if (p.indentRight !== undefined) a += ` fo:margin-right="${pt(p.indentRight)}"`;
   if (p.firstLine !== undefined) a += ` fo:text-indent="${pt(p.firstLine)}"`;
   if (p.background) a += ` fo:background-color="${p.background}"`;
+  if (p.border) {
+    const line = `0.5pt solid ${p.borderColor || '#000000'}`;
+    const sides = { bottom: ['bottom'], 'top-bottom': ['top', 'bottom'], box: ['top', 'right', 'bottom', 'left'] }[p.border] || [];
+    for (const side of sides) a += ` fo:border-${side}="${line}" fo:padding-${side}="${side === 'top' || side === 'bottom' ? 10 : 4}pt"`;
+  }
+  if (p.contextual) a += ' style:contextual-spacing="true"';
   if (p.pageBreak) a += ' fo:break-before="page"';
   if (p.pageNumber) a += ` style:page-number="${p.pageNumber}"`;
   return a ? `<style:paragraph-properties${a}/>` : '';
@@ -153,9 +164,20 @@ function textPropsXml(f, fonts) {
   return a ? `<style:text-properties${a}/>` : '';
 }
 
+// The names of the built-in styles in LibreOffice
+const ODF_NAMES = {
+  title: 'Title', subtitle: 'Subtitle', quote: 'Quotations', caption: 'Caption', footnoteText: 'Footnote', endnoteText: 'Endnote',
+  header: 'Header', footer: 'Footer', hyperlink: 'Internet_20_link', footnoteReference: 'Footnote_20_anchor',
+  endnoteReference: 'Endnote_20_anchor', strong: 'Strong_20_Emphasis', emphasis: 'Emphasis', listParagraph: 'List_20_Paragraph',
+};
+const ODF_DISPLAY = { quote: 'Quotations', footnoteText: 'Footnote', endnoteText: 'Endnote', header: 'Header', footer: 'Footer',
+  hyperlink: 'Internet link', footnoteReference: 'Footnote anchor', endnoteReference: 'Endnote anchor', strong: 'Strong Emphasis' };
+
 // Named style names (ODF writes spaces as "_20_").
-function styleName(id) {
+export function styleName(id) {
   if (id === 'normal') return 'Standard';
+  if (ODF_NAMES[id]) return ODF_NAMES[id];
+  if (isBuiltIn(id)) return WORD_STYLE_NAMES[id].replace(/ /g, '_20_');
   if (/^heading[1-6]$/.test(id)) return `Heading_20_${id.slice(7)}`;
   const clean = id.replace(/[^A-Za-z0-9_-]/g, '');
   return (id.startsWith('o-') || id.startsWith('w-')) && clean.length > 2 ? clean.slice(2) : `WS_${clean}`;
@@ -327,7 +349,9 @@ class OdtWriter {
         out += this.annotation(comment, name);
         comment.replies.forEach((r, i) => { out += this.annotation(r, `${name}_${i + 1}`, name); });
       }
-      out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      const charStyle = tag === 'SPAN' && child.dataset.style && this.doc.styles.get(child.dataset.style)?.type === 'character' ? child.dataset.style : '';
+      const inner = await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      out += charStyle && inner ? `<text:span text:style-name="${esc(styleName(charStyle))}">${inner}</text:span>` : inner;
       if (comment && this.commentLast.get(commentId) === child) {
         out += `<office:annotation-end office:name="__Annotation__${commentId}"/>`;
         comment.replies.forEach((r, i) => { out += `<office:annotation-end office:name="__Annotation__${commentId}_${i + 1}"/>`; });
@@ -381,9 +405,16 @@ class OdtWriter {
       let text = '';
       if (l.font) text += ` fo:font-family="${esc(l.font)}" style:font-name="${esc(l.font)}"`;
       if (l.bold) text += ' fo:font-weight="bold"';
+      if (l.italic) text += ' fo:font-style="italic"';
       if (l.color) text += ` fo:color="${l.color}"`;
       if (l.size) text += ` fo:font-size="${l.size}pt"`;
       const textProps = text ? `<style:text-properties${text}/>` : '';
+      if (l.format === 'bullet' && l.picture) {
+        const data = l.picture.slice(l.picture.indexOf(',') + 1);
+        const imageProps = props.replace('<style:list-level-properties ', '<style:list-level-properties fo:width="0.32cm" fo:height="0.32cm" style:vertical-pos="middle" style:vertical-rel="line" ');
+        xml += `<text:list-level-style-image text:level="${level + 1}">${imageProps}<office:binary-data>${data}</office:binary-data></text:list-level-style-image>`;
+        return;
+      }
       if (l.format === 'bullet') {
         xml += `<text:list-level-style-bullet text:level="${level + 1}" text:bullet-char="${esc(l.text || '•')}">${props}${textProps}</text:list-level-style-bullet>`;
         return;
@@ -396,7 +427,7 @@ class OdtWriter {
       const start = level === 0 && list.hasAttribute('start') && !list.hasAttribute('data-continue') ? list.start : l.start;
       xml += `<text:list-level-style-number text:level="${level + 1}"${prefix ? ` style:num-prefix="${esc(prefix)}"` : ''}${suffix ? ` style:num-suffix="${esc(suffix)}"` : ''}` +
         ` style:num-format="${l.format === 'none' || !marks.length ? '' : LIST_FORMATS[l.format] || '1'}"${start !== 1 ? ` text:start-value="${Math.max(0, start)}"` : ''}` +
-        `${shown > 1 ? ` text:display-levels="${shown}"` : ''}>${props}${textProps}</text:list-level-style-number>`;
+        `${shown > 1 ? ` text:display-levels="${shown}"` : ''}${level > 0 && l.restart !== level ? ` ws:restart="${l.restart}"` : ''}>${props}${textProps}</text:list-level-style-number>`;
     });
     const scope = this.scope;
     const name = `${scope.prefix}L${(scope.lists = (scope.lists || 0) + 1)}`;
@@ -556,7 +587,9 @@ class OdtWriter {
         if (kind === 'even' && !hf.differentOddEven) continue;
         const holder = document.createElement('div');
         holder.append(sanitizeFragment(html));
-        const body = await this.blocks(holder, 1, { inNote: true, fields: true });
+        const name = part === 'header' ? 'Header' : 'Footer';
+        const body = (await this.blocks(holder, 1, { inNote: true, fields: true }))
+          .replace(/style:parent-style-name="Standard"/g, `style:parent-style-name="${name}"`).replace(/text:style-name="Standard"/g, `text:style-name="${name}"`);
         xml += `<style:${element}>${body || '<text:p/>'}</style:${element}>`;
       }
     }
@@ -584,25 +617,32 @@ class OdtWriter {
       '<style:default-style style:family="graphic"><style:graphic-properties style:wrap="none"/></style:default-style>';
     for (const s of this.doc.styles.styles) {
       const name = styleName(s.id);
-      const display = s.id === 'normal' ? 'Standard' : /^heading\d$/.test(s.id) ? `Heading ${s.headingLevel}` : (s.name || s.id);
+      const display = s.id === 'normal' ? 'Standard' : /^heading\d$/.test(s.id) ? `Heading ${s.headingLevel}`
+        : isBuiltIn(s.id) ? ODF_DISPLAY[s.id] || WORD_STYLE_NAMES[s.id] : (s.name || s.id);
+      const character = s.type === 'character';
+      const text = textPropsXml({
+        font: s.family || undefined, size: s.size || (character ? undefined : 11),
+        bold: character && !s.bold ? undefined : !!s.bold, italic: character && !s.italic ? undefined : !!s.italic,
+        underline: s.underline ? 'single' : undefined, color: s.color || undefined,
+        spacing: s.spacing || undefined, smallCaps: s.smallCaps, caps: s.allCaps,
+        background: character ? s.shading || undefined : undefined,
+        vertAlign: s.vertAlign === 'super' ? 'superscript' : s.vertAlign === 'sub' ? 'subscript' : undefined,
+      }, this.fonts);
+      if (character) {
+        xml += `<style:style style:name="${esc(name)}" style:display-name="${esc(display)}" style:family="text">${text}</style:style>`;
+        continue;
+      }
       const para = paraPropsXml({
         align: s.align === 'center' ? 'center' : s.align === 'right' ? 'end' : s.align === 'justify' ? 'justify' : 'start',
         before: s.before || 0, after: s.after || 0, lineHeight: s.lineHeight || 100,
-        indent: s.indent || undefined, firstLine: s.firstLine || undefined,
+        indent: s.indent || undefined, firstLine: s.firstLine || undefined, indentRight: s.right || undefined,
+        background: s.shading || undefined, border: s.border, borderColor: s.borderColor, contextual: s.contextual,
       });
-      const text = textPropsXml({
-        font: s.family || undefined, size: s.size || 11, bold: !!s.bold, italic: !!s.italic,
-        underline: s.underline ? 'single' : undefined, color: s.color || undefined,
-      }, this.fonts);
       const parent = s.id === 'normal' ? '' : ' style:parent-style-name="Standard"';
       const next = s.next && s.next !== s.id ? ` style:next-style-name="${styleName(s.next)}"` : '';
       const outline = s.headingLevel ? ` style:default-outline-level="${s.headingLevel}"` : '';
-      xml += `<style:style style:name="${esc(name)}" style:display-name="${esc(display)}" style:family="paragraph"${parent}${next}${outline} style:class="text">${para}${text}</style:style>`;
-    }
-    for (const [name, display] of [['Footnote', 'Footnote'], ['Endnote', 'Endnote']]) {
-      xml += `<style:style style:name="${name}" style:display-name="${display}" style:family="paragraph" style:parent-style-name="Standard" style:class="extra">` +
-        '<style:paragraph-properties fo:margin-left="12pt" fo:text-indent="-12pt" fo:margin-top="0pt" fo:margin-bottom="0pt" fo:line-height="100%"/>' +
-        '<style:text-properties fo:font-size="9pt" style:font-size-asian="9pt" style:font-size-complex="9pt"/></style:style>';
+      const cls = ['footnoteText', 'endnoteText', 'header', 'footer'].includes(s.id) ? 'extra' : 'text';
+      xml += `<style:style style:name="${esc(name)}" style:display-name="${esc(display)}" style:family="paragraph"${parent}${next}${outline} style:class="${cls}">${para}${text}</style:style>`;
     }
     xml += '<style:style style:name="Graphics" style:family="graphic"><style:graphic-properties text:anchor-type="as-char" svg:y="0cm" style:vertical-pos="top" style:vertical-rel="baseline"/></style:style>';
     const formats = this.doc.noteFormats || defaultNoteFormats();

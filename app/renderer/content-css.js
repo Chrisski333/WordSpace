@@ -12,7 +12,8 @@ export const CONTENT_CSS = `
 .ws-doc li[data-marker] { list-style-type: none !important; }
 .ws-doc li[data-marker]::before { content: attr(data-marker); display: inline-block; box-sizing: border-box; margin-left: var(--wsl-shift, -18pt);
   text-indent: 0; white-space: pre; font-family: var(--wsl-font, inherit); color: var(--wsl-color, inherit); font-weight: var(--wsl-weight, inherit);
-  font-size: var(--wsl-size, inherit); font-style: normal; text-decoration: none; vertical-align: baseline; }
+  font-size: var(--wsl-size, inherit); font-style: var(--wsl-style, normal); text-decoration: none; vertical-align: baseline; }
+.ws-doc li.wsl-pic[data-marker]::before { background: var(--wsl-pic) no-repeat 0 55% / 0.8em 0.8em; }
 .ws-doc li.wsl-follow[data-marker]::before { min-width: var(--wsl-hang, 18pt); padding-right: 3pt; }
 .ws-doc li.wsl-right[data-marker]::before { width: 72pt; min-width: 0; padding-right: 0; text-align: right; margin-left: calc(var(--wsl-shift) - 72pt); margin-right: var(--wsl-hang); }
 .ws-doc li.wsl-center[data-marker]::before { width: 72pt; min-width: 0; padding-right: 0; text-align: center; margin-left: calc(var(--wsl-shift) - 36pt); margin-right: calc(var(--wsl-hang) - 36pt); }

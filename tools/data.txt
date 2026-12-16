@@ -753,3 +753,86 @@ Tab character|Tabstoppzeichen|Caractère de tabulation|Carattere di tabulazione|
 Text indent at:|Texteinzug bei:|Retrait du texte à :|Rientro testo a:|Tekstinspringing op:|Avanço do texto em:|Sangría de texto en:
 Text indent:|Texteinzug:|Retrait du texte :|Rientro testo:|Tekstinspringing:|Avanço do texto:|Sangría de texto:
 Formatting of the number:|Formatierung der Zahl:|Mise en forme du numéro :|Formattazione del numero:|Opmaak van het nummer:|Formatação do número:|Formato del número:
+Accent 1|Akzent 1|Accentuation 1|Colore 1|Accent 1|Destaque 1|Énfasis 1
+Accent 2|Akzent 2|Accentuation 2|Colore 2|Accent 2|Destaque 2|Énfasis 2
+Accent 3|Akzent 3|Accentuation 3|Colore 3|Accent 3|Destaque 3|Énfasis 3
+Accent 4|Akzent 4|Accentuation 4|Colore 4|Accent 4|Destaque 4|Énfasis 4
+Accent 5|Akzent 5|Accentuation 5|Colore 5|Accent 5|Destaque 5|Énfasis 5
+Accent 6|Akzent 6|Accentuation 6|Colore 6|Accent 6|Destaque 6|Énfasis 6
+Background 1|Hintergrund 1|Arrière-plan 1|Sfondo 1|Achtergrond 1|Fundo 1|Fondo 1
+Background 2|Hintergrund 2|Arrière-plan 2|Sfondo 2|Achtergrond 2|Fundo 2|Fondo 2
+Text 1|Text 1|Texte 1|Testo 1|Tekst 1|Texto 1|Texto 1
+Text 2|Text 2|Texte 2|Testo 2|Tekst 2|Texto 2|Texto 2
+Blue-Gray|Blaugrau|Bleu-gris|Grigio-blu|Blauwgrijs|Azul-acinzentado|Gris azulado
+Light Gray|Hellgrau|Gris clair|Grigio chiaro|Lichtgrijs|Cinzento claro|Gris claro
+Gray|Grau|Gris|Grigio|Grijs|Cinzento|Gris
+Gold|Gold|Or|Oro|Goud|Dourado|Dorado
+Orange|Orange|Orange|Arancione|Oranje|Laranja|Naranja
+White|Weiß|Blanc|Bianco|Wit|Branco|Blanco
+Purple|Lila|Violet|Viola|Paars|Roxo|Púrpura
+Dark Red|Dunkelrot|Rouge foncé|Rosso scuro|Donkerrood|Vermelho escuro|Rojo oscuro
+Dark Blue|Dunkelblau|Bleu foncé|Blu scuro|Donkerblauw|Azul escuro|Azul oscuro
+Light Blue|Hellblau|Bleu clair|Azzurro|Lichtblauw|Azul claro|Azul claro
+Light Green|Hellgrün|Vert clair|Verde chiaro|Lichtgroen|Verde claro|Verde claro
+Lighter %1 %|Heller %1 %|Plus clair %1 %|Più chiaro %1%|Lichter %1%|Mais claro %1%|Más claro %1%
+Darker %1 %|Dunkler %1 %|Plus foncé %1 %|Più scuro %1%|Donkerder %1%|Mais escuro %1%|Más oscuro %1%
+Theme Colors|Designfarben|Couleurs du thème|Colori tema|Themakleuren|Cores do Tema|Colores del tema
+Standard Colors|Standardfarben|Couleurs standard|Colori standard|Standaardkleuren|Cores Padrão|Colores estándar
+Recent Colors|Zuletzt verwendete Farben|Couleurs récentes|Colori recenti|Recente kleuren|Cores Recentes|Colores recientes
+More Colors...|Weitere Farben...|Autres couleurs...|Altri colori...|Meer kleuren...|Mais Cores...|Más colores...
+No Color|Keine Farbe|Aucune couleur|Nessun colore|Geen kleur|Sem Cor|Sin color
+Colors|Farben|Couleurs|Colori|Kleuren|Cores|Colores
+Colors:|Farben:|Couleurs :|Colori:|Kleuren:|Cores:|Colores:
+Color model:|Farbmodell:|Modèle de couleurs :|Modello colori:|Kleurmodel:|Modelo de cores:|Modelo de color:
+Red:|Rot:|Rouge :|Rosso:|Rood:|Vermelho:|Rojo:
+Green:|Grün:|Vert :|Verde:|Groen:|Verde:|Verde:
+Blue:|Blau:|Bleu :|Blu:|Blauw:|Azul:|Azul:
+Hue:|Farbton:|Teinte :|Tonalità:|Tint:|Tom:|Matiz:
+Sat:|Sättigung:|Saturation :|Saturazione:|Verzadiging:|Saturação:|Saturación:
+Lum:|Helligkeit:|Luminosité :|Luminosità:|Helderheid:|Luminosidade:|Luminosidad:
+Hex:|Hex:|Hex :|Esadecimale:|Hex:|Hex:|Hex:
+Current|Aktuell|Actuelle|Corrente|Huidig|Atual|Actual
+Font color:|Schriftfarbe:|Couleur de police :|Colore carattere:|Tekstkleur:|Cor do tipo de letra:|Color de fuente:
+(never)|(nie)|(jamais)|(mai)|(nooit)|(nunca)|(nunca)
+Add to the Styles gallery|Zum Formatvorlagenkatalog hinzufügen|Ajouter à la galerie de styles|Aggiungi alla raccolta stili|Toevoegen aan de stijlengalerie|Adicionar à galeria de estilos|Agregar a la galería de estilos
+Book Title|Buchtitel|Titre du livre|Titolo libro|Titel van boek|Título do Livro|Título del libro
+Border color:|Rahmenfarbe:|Couleur de bordure :|Colore bordo:|Randkleur:|Cor do limite:|Color de borde:
+Border:|Rahmen:|Bordure :|Bordo:|Rand:|Limite:|Borde:
+Bottom border|Rahmenlinie unten|Bordure inférieure|Bordo inferiore|Onderrand|Limite inferior|Borde inferior
+Box|Kasten|Encadré|Riquadro|Kader|Caixa|Cuadro
+Bullet character|Aufzählungszeichen|Caractère de puce|Carattere elenco puntato|Opsommingsteken|Caráter de marca|Carácter de viñeta
+Caption|Beschriftung|Légende|Didascalia|Bijschrift|Legenda|Descripción
+Character|Zeichen|Caractère|Carattere|Teken|Caráter|Carácter
+Character spacing:|Zeichenabstand:|Espacement des caractères :|Spaziatura caratteri:|Tekenafstand:|Espaçamento de carateres:|Espaciado entre caracteres:
+Clear character style|Zeichenformatvorlage entfernen|Effacer le style de caractère|Cancella stile carattere|Tekenstijl wissen|Limpar estilo de caráter|Borrar estilo de carácter
+Create New Style from Formatting|Neue Formatvorlage erstellen|Créer un style à partir de la mise en forme|Crea nuovo stile dalla formattazione|Nieuwe stijl maken op basis van opmaak|Criar Novo Estilo a partir da Formatação|Crear nuevo estilo a partir del formato
+Document bullets|Dokumentaufzählungszeichen|Puces du document|Elenchi puntati del documento|Opsommingstekens in document|Marcas do documento|Viñetas del documento
+Don't add space between paragraphs of the same style|Keinen Abstand zwischen Absätzen gleicher Formatierung einfügen|Ne pas ajouter d'espace entre les paragraphes du même style|Non aggiungere spazio tra paragrafi dello stesso stile|Geen ruimte toevoegen tussen alinea's met dezelfde stijl|Não adicionar espaço entre parágrafos do mesmo estilo|No agregar espacio entre párrafos del mismo estilo
+Emphasis|Hervorhebung|Accentuation|Enfasi|Nadruk|Ênfase|Énfasis
+Endnote Reference|Endnotenzeichen|Appel de note de fin|Rimando nota di chiusura|Eindnootverwijzing|Referência de nota de fim|Referencia de nota al final
+Endnote Text|Endnotentext|Note de fin|Testo nota di chiusura|Eindnoottekst|Texto de nota de fim|Texto de nota al final
+Following paragraph|Folgender Absatz|Paragraphe suivant|Paragrafo successivo|Volgende alinea|Parágrafo seguinte|Párrafo siguiente
+Footnote Reference|Fußnotenzeichen|Appel de note de bas de page|Rimando nota a piè di pagina|Voetnootverwijzing|Referência de nota de rodapé|Referencia de nota al pie
+Footnote Text|Fußnotentext|Note de bas de page|Testo nota a piè di pagina|Voetnoottekst|Texto de nota de rodapé|Texto de nota al pie
+Hyperlink|Link|Lien hypertexte|Collegamento ipertestuale|Hyperlink|Hiperligação|Hipervínculo
+Intense Emphasis|Intensive Hervorhebung|Accentuation intense|Enfasi intensa|Duidelijke nadruk|Ênfase Intensa|Énfasis intenso
+Intense Quote|Intensives Zitat|Citation intense|Citazione intensa|Duidelijk citaat|Citação Intensa|Cita destacada
+Intense Reference|Intensiver Verweis|Référence intense|Riferimento intenso|Duidelijke verwijzing|Referência Intensa|Referencia intensa
+List Paragraph|Listenabsatz|Paragraphe de liste|Paragrafo elenco|Lijstalinea|Parágrafo da Lista|Párrafo de lista
+Modify Style|Formatvorlage ändern|Modifier le style|Modifica stile|Stijl wijzigen|Modificar Estilo|Modificar estilo
+No Spacing|Kein Leerraum|Sans interligne|Nessuna spaziatura|Geen afstand|Sem Espaçamento|Sin espaciado
+Picture...|Bild...|Image...|Immagine...|Afbeelding...|Imagem...|Imagen...
+Previous paragraph|Vorheriger Absatz|Paragraphe précédent|Paragrafo precedente|Vorige alinea|Parágrafo anterior|Párrafo anterior
+Quote|Zitat|Citation|Citazione|Citaat|Citação|Cita
+Restart list after:|Liste neu beginnen nach:|Reprendre la numérotation après :|Riavvia elenco dopo:|Lijst opnieuw beginnen na:|Reiniciar lista após:|Reiniciar la lista después de:
+Right indent:|Einzug rechts:|Retrait à droite :|Rientro a destra:|Inspringing rechts:|Avanço à direita:|Sangría derecha:
+Sample text of the style. Sample text of the style. Sample text of the style.|Beispieltext der Formatvorlage. Beispieltext der Formatvorlage. Beispieltext der Formatvorlage.|Exemple de texte du style. Exemple de texte du style. Exemple de texte du style.|Testo di esempio dello stile. Testo di esempio dello stile. Testo di esempio dello stile.|Voorbeeldtekst van de stijl. Voorbeeldtekst van de stijl. Voorbeeldtekst van de stijl.|Texto de exemplo do estilo. Texto de exemplo do estilo. Texto de exemplo do estilo.|Texto de ejemplo del estilo. Texto de ejemplo del estilo. Texto de ejemplo del estilo.
+Shading:|Schattierung:|Trame de fond :|Sfondo:|Arcering:|Sombreado:|Sombreado:
+Strong|Fett|Élevé|Forte|Zwaar|Forte|Texto en negrita
+Style type:|Formatvorlagentyp:|Type de style :|Tipo stile:|Stijltype:|Tipo de estilo:|Tipo de estilo:
+Subtitle|Untertitel|Sous-titre|Sottotitolo|Ondertitel|Subtítulo|Subtítulo
+Subtle Emphasis|Schwache Hervorhebung|Accentuation légère|Enfasi delicata|Subtiele nadruk|Ênfase Discreta|Énfasis sutil
+Subtle Reference|Schwacher Verweis|Référence légère|Riferimento delicato|Subtiele verwijzing|Referência Discreta|Referencia sutil
+Symbol...|Symbol...|Symbole...|Simbolo...|Symbool...|Símbolo...|Símbolo...
+The picture could not be read.|Das Bild konnte nicht gelesen werden.|Impossible de lire l'image.|Impossibile leggere l'immagine.|De afbeelding kan niet worden gelezen.|Não foi possível ler a imagem.|No se pudo leer la imagen.
+Top and bottom border|Rahmenlinie oben und unten|Bordures supérieure et inférieure|Bordo superiore e inferiore|Boven- en onderrand|Limites superior e inferior|Bordes superior e inferior

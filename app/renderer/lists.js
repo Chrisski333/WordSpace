@@ -3,8 +3,9 @@
 //
 // Lists as in Word. A list is an <ol>/<ul> with <li> items; nested lists are the deeper levels.
 // Every list has a definition of nine levels (as Word's numbering definitions):
-//   format   decimal, decimal-leading-zero, upper-roman, lower-roman, upper-alpha, lower-alpha,
-//            bullet or none
+//   format   decimal, decimal-leading-zero (01), decimal-zero3 (001), decimal-zero4 (0001),
+//            upper-roman, lower-roman, upper-alpha, lower-alpha, ordinal (1st), cardinal-text (One),
+//            ordinal-text (First), decimal-enclosed-circle (①), chicago (*, †, ‡, §), bullet or none
 //   text     the number text with placeholders %1 ... %9 for the numbers of the levels
 //            ("%1.", "%1.%2.", "(%1)", "Step %1:"), or the bullet character
 //   start    the first number
@@ -12,8 +13,13 @@
 //   pos      the position of the number and indent the position of the text (pt, from the
 //            left edge of the list)
 //   follow   what follows the number: tab (the text starts at "indent"), space or nothing
-//   font, color, bold, size   the format of the number (empty: as the text)
+//   font, color, bold, italic, size   the format of the number (empty: as the text)
 //   legal    the numbers of the higher levels as arabic numbers (1.1.1 with roman level 1)
+//   restart  restart the numbering after an item of this level (1-based) or higher; 0: never
+//            (Word's lvlRestart; the default is the level above)
+//   picture  a picture bullet (data: URL of a small PNG, JPEG or GIF)
+// Number words ("One", "First") follow the language of the list (lang attribute) or else the
+// language set with setListLanguage().
 // A list stores its definition in data-list (JSON); without it, the definition is derived from
 // the elements (ol/ul, type, list-style-type, the classes of the multilevel schemes). The numbers
 // are computed by renumberLists() and drawn by the style sheet from data-marker; data-continue on
@@ -21,13 +27,23 @@
 // attribute of an item sets its number. Neither data-marker nor the variables of the drawing are
 // saved (cleanForSave removes them).
 
+import { cardinalText, ordinal, ordinalText } from './numwords.js';
+
 export const MAX_LEVELS = 9;
-export const LIST_FORMATS = ['decimal', 'decimal-leading-zero', 'upper-roman', 'lower-roman', 'upper-alpha', 'lower-alpha', 'bullet', 'none'];
+export const LIST_FORMATS = ['decimal', 'decimal-leading-zero', 'decimal-zero3', 'decimal-zero4', 'upper-roman', 'lower-roman',
+  'upper-alpha', 'lower-alpha', 'ordinal', 'cardinal-text', 'ordinal-text', 'decimal-enclosed-circle', 'chicago', 'bullet', 'none'];
+const PICTURE_RE = /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/]+=*$/;
+const MAX_PICTURE = 200000;
+
+let listLanguage = 'en';
+export function setListLanguage(lang) {
+  listLanguage = String(lang || 'en').slice(0, 2).toLowerCase();
+}
 const TYPE_FORMATS = { 1: 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' };
 const CSS_FORMATS = { decimal: 'decimal', 'decimal-leading-zero': 'decimal-leading-zero', 'lower-alpha': 'lower-alpha', 'lower-latin': 'lower-alpha',
   'upper-alpha': 'upper-alpha', 'upper-latin': 'upper-alpha', 'lower-roman': 'lower-roman', 'upper-roman': 'upper-roman', none: 'none' };
 const BULLET_CYCLE = [['•', ''], ['o', 'Courier New'], ['▪', '']];
-const RENDER_VARS = ['--wsl-pad', '--wsl-hang', '--wsl-shift', '--wsl-font', '--wsl-color', '--wsl-weight', '--wsl-size'];
+const RENDER_VARS = ['--wsl-pad', '--wsl-hang', '--wsl-shift', '--wsl-font', '--wsl-color', '--wsl-weight', '--wsl-style', '--wsl-size', '--wsl-pic'];
 
 // The bullets of the bullet library and the formats of the number library (as in Word).
 export const BULLET_LIBRARY = [
@@ -53,7 +69,8 @@ export function defaultLevel(level, bullet = false) {
   const [char, font] = BULLET_CYCLE[level % 3];
   return {
     format: bullet ? 'bullet' : 'decimal', text: bullet ? char : `%${level + 1}.`, start: 1, align: 'left',
-    pos: 18 + 36 * level, indent: 36 + 36 * level, follow: 'tab', font: bullet ? font : '', color: '', bold: false, size: 0, legal: false,
+    pos: 18 + 36 * level, indent: 36 + 36 * level, follow: 'tab', font: bullet ? font : '', color: '', bold: false, italic: false, size: 0, legal: false,
+    restart: level, picture: '',
   };
 }
 
@@ -78,8 +95,11 @@ export function cleanLevel(raw, level, bullet = false) {
     font: typeof raw.font === 'string' ? raw.font.replace(/["';{}<>\\]/g, '').slice(0, 64) : '',
     color: typeof raw.color === 'string' && /^#[0-9a-f]{6}$/i.test(raw.color) ? raw.color.toLowerCase() : '',
     bold: raw.bold === true,
+    italic: raw.italic === true,
     size: Math.round(clampNumber(raw.size, 0, 400, 0) * 2) / 2,
     legal: raw.legal === true,
+    restart: Math.round(clampNumber(raw.restart, 0, level, level)),
+    picture: format === 'bullet' && typeof raw.picture === 'string' && raw.picture.length <= MAX_PICTURE && PICTURE_RE.test(raw.picture) ? raw.picture : '',
   };
 }
 
@@ -89,7 +109,7 @@ export function definitionToString(levels) {
 }
 
 export function parseDefinition(text) {
-  if (typeof text !== 'string' || text.length > 20000) return null;
+  if (typeof text !== 'string' || text.length > 2000000) return null;
   try {
     const raw = JSON.parse(text);
     if (!Array.isArray(raw) || !raw.length) return null;
@@ -231,9 +251,23 @@ function letters(n) {
   return ch.repeat(Math.floor((n - 1) / 26) + 1);
 }
 
-export function formatListNumber(n, format) {
+const CIRCLED = '⓪①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const CHICAGO = ['*', '†', '‡', '§'];
+
+function padded(n, width) {
+  return n < 0 ? String(n) : String(n).padStart(width, '0');
+}
+
+export function formatListNumber(n, format, lang = listLanguage) {
   switch (format) {
-    case 'decimal-leading-zero': return n >= 0 && n < 10 ? `0${n}` : String(n);
+    case 'decimal-leading-zero': return padded(n, 2);
+    case 'decimal-zero3': return padded(n, 3);
+    case 'decimal-zero4': return padded(n, 4);
+    case 'ordinal': return ordinal(n, lang) ?? String(n);
+    case 'cardinal-text': return cardinalText(n, lang) ?? String(n);
+    case 'ordinal-text': return ordinalText(n, lang) ?? String(n);
+    case 'decimal-enclosed-circle': return n >= 0 && n <= 20 ? [...CIRCLED][n] : String(n);
+    case 'chicago': return n > 0 ? CHICAGO[(n - 1) % 4].repeat(Math.floor((n - 1) / 4) + 1) : String(n);
     case 'upper-roman': return roman(n).toUpperCase();
     case 'lower-roman': return roman(n);
     case 'upper-alpha': return letters(n).toUpperCase();
@@ -244,14 +278,14 @@ export function formatListNumber(n, format) {
 }
 
 // The number text of an item at "level" with the counters of the levels.
-export function markerText(levels, level, counters) {
+export function markerText(levels, level, counters, lang = listLanguage) {
   const def = levels[level];
-  if (def.format === 'bullet') return def.text;
+  if (def.format === 'bullet') return def.picture ? '\u00a0' : def.text;
   return def.text.replace(/%([1-9])/g, (_, k) => {
     const i = Number(k) - 1;
     if (i > level) return '';
     const fmt = i < level && def.legal ? 'decimal' : levels[i].format;
-    return formatListNumber(counters[i] ?? levels[i].start, fmt);
+    return formatListNumber(counters[i] ?? levels[i].start, fmt, lang);
   });
 }
 
@@ -285,12 +319,13 @@ export function renumberLists(root) {
     const startAttr = top.getAttribute('start');
     if (startAttr !== null && !top.hasAttribute('data-continue')) counters.start0 = Number(startAttr);
     else delete counters.start0;
-    walk(top, 0, levels, counters, -1);
+    const lang = (top.closest('[lang]')?.getAttribute('lang') || listLanguage).slice(0, 2).toLowerCase();
+    walk(top, 0, levels, counters, -1, lang);
     previous.set(key, counters);
   }
 }
 
-function walk(list, level, levels, counters, parentIndent) {
+function walk(list, level, levels, counters, parentIndent, lang) {
   const def = levels[Math.min(level, MAX_LEVELS - 1)];
   const indentBase = parentIndent < 0 ? 0 : parentIndent;
   setVar(list, '--wsl-pad', `${Math.max(0, def.indent - indentBase)}pt`);
@@ -298,7 +333,7 @@ function walk(list, level, levels, counters, parentIndent) {
   for (const child of [...list.children]) {
     if (isList(child)) {
       // a list directly in a list (as browsers indent): one level deeper
-      walk(child, Math.min(level + 1, MAX_LEVELS - 1), levels, counters, def.indent);
+      walk(child, Math.min(level + 1, MAX_LEVELS - 1), levels, counters, def.indent, lang);
       continue;
     }
     if (child.nodeName !== 'LI') continue;
@@ -309,8 +344,9 @@ function walk(list, level, levels, counters, parentIndent) {
         counters[level] = level === 0 && counters.start0 !== undefined ? counters.start0
           : listStart !== null && level > 0 && Number.isFinite(Number(listStart)) ? Number(listStart) : def.start;
       } else counters[level] += 1;
-      counters.length = level + 1;
-      let text = markerText(levels, level, counters);
+      // the deeper levels restart after this item unless their definition says otherwise
+      for (let d = level + 1; d < MAX_LEVELS; d++) if ((levels[d].restart ?? d) > level) counters[d] = undefined;
+      let text = markerText(levels, level, counters, lang);
       if (def.follow === 'space' && text) text += ' ';
       if (child.dataset.marker !== text) child.dataset.marker = text;
       setVar(child, '--wsl-hang', `${def.indent - def.pos}pt`);
@@ -318,7 +354,10 @@ function walk(list, level, levels, counters, parentIndent) {
       setVar(child, '--wsl-font', def.font ? `"${def.font}"` : '');
       setVar(child, '--wsl-color', def.color);
       setVar(child, '--wsl-weight', def.bold ? 'bold' : '');
+      setVar(child, '--wsl-style', def.italic ? 'italic' : '');
       setVar(child, '--wsl-size', def.size ? `${def.size}pt` : '');
+      setVar(child, '--wsl-pic', def.format === 'bullet' && def.picture ? `url("${def.picture}")` : '');
+      child.classList.toggle('wsl-pic', def.format === 'bullet' && !!def.picture);
       child.classList.toggle('wsl-follow', def.follow === 'tab');
       child.classList.toggle('wsl-right', def.follow === 'tab' && def.align === 'right');
       child.classList.toggle('wsl-center', def.follow === 'tab' && def.align === 'center');
@@ -327,7 +366,7 @@ function walk(list, level, levels, counters, parentIndent) {
       child.removeAttribute('data-marker');
     }
     for (const sub of child.children) {
-      if (isList(sub)) walk(sub, Math.min(level + 1, MAX_LEVELS - 1), levels, counters, def.indent);
+      if (isList(sub)) walk(sub, Math.min(level + 1, MAX_LEVELS - 1), levels, counters, def.indent, lang);
     }
   }
 }
@@ -335,8 +374,8 @@ function walk(list, level, levels, counters, parentIndent) {
 // Removes what renumberLists() added (for saving and the clipboard).
 export function stripListRendering(root) {
   for (const li of root.querySelectorAll('[data-marker]')) li.removeAttribute('data-marker');
-  for (const li of root.querySelectorAll('li.wsl-follow, li.wsl-right, li.wsl-center')) {
-    li.classList.remove('wsl-follow', 'wsl-right', 'wsl-center');
+  for (const li of root.querySelectorAll('li.wsl-follow, li.wsl-right, li.wsl-center, li.wsl-pic')) {
+    li.classList.remove('wsl-follow', 'wsl-right', 'wsl-center', 'wsl-pic');
     if (!li.classList.length) li.removeAttribute('class');
   }
   for (const node of root.querySelectorAll('ol[style*="--wsl"], ul[style*="--wsl"], li[style*="--wsl"]')) {
@@ -677,11 +716,17 @@ export function shiftDefinition(levels, by) {
 // Word's number formats (w:numFmt) and back.
 export const DOCX_FORMATS = {
   decimal: 'decimal', 'decimal-leading-zero': 'decimalZero', 'upper-roman': 'upperRoman', 'lower-roman': 'lowerRoman',
-  'upper-alpha': 'upperLetter', 'lower-alpha': 'lowerLetter', bullet: 'bullet', none: 'none',
+  'upper-alpha': 'upperLetter', 'lower-alpha': 'lowerLetter', ordinal: 'ordinal', 'cardinal-text': 'cardinalText',
+  'ordinal-text': 'ordinalText', 'decimal-enclosed-circle': 'decimalEnclosedCircle', chicago: 'chicago', bullet: 'bullet', none: 'none',
 };
-export function formatFromDocx(value) {
+// value: w:numFmt/@w:val; custom: w:format of a custom format ("001, 002, 003, ...")
+export function formatFromDocx(value, custom = '') {
+  if (value === 'custom') {
+    const m = /^(0+)1\b/.exec(custom || '');
+    return m ? ({ 1: 'decimal-leading-zero', 2: 'decimal-zero3', 3: 'decimal-zero4' }[m[1].length] || 'decimal-zero4') : 'decimal';
+  }
   const found = Object.entries(DOCX_FORMATS).find(([, v]) => v === value);
   if (found) return found[0];
-  if (/^(ordinal|cardinalText|ordinalText|decimalEnclosed|decimalFullWidth|decimalHalfWidth|arabicAbjad)/.test(value || '')) return 'decimal';
-  return value ? 'decimal' : 'decimal';
+  if (/^decimalEnclosed/.test(value || '')) return 'decimal-enclosed-circle';
+  return 'decimal';
 }

@@ -16,7 +16,7 @@
 // OfficeArt drawing). Metafile pictures (WMF/EMF/PICT) are skipped. Encrypted files are refused;
 // all sizes are limited.
 
-import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
+import { StyleSet, builtInStyles, blankStyle, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
 import { PAPER_SIZES, defaultHeaderFooter, defaultPage } from '../pages.js';
@@ -693,7 +693,7 @@ class DocReader {
   }
 
   setStyle(id, props, name) {
-    const b = builtInStyles().find((x) => x.id === id) || builtInStyles()[0];
+    const b = builtInStyles().find((x) => x.id === id) || blankStyle();
     const c = props.char;
     const p = props.para;
     const size = c.size || 10;

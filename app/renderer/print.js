@@ -10,7 +10,7 @@
 import { CONTENT_CSS } from './content-css.js';
 import { PAGE_GAP, pageSizeMm } from './pages.js';
 import { escapeHtml } from './ui.js';
-import { noteLabels } from './notes.js';
+import { kindOf, noteLabels } from './notes.js';
 import { isSection } from './columns.js';
 
 const HF_FONT = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif';
@@ -59,7 +59,7 @@ export function printHtml(view, doc, title) {
   for (const { mark, page, top } of view.notePlacement.items) {
     const item = view.noteItems.get(mark);
     if (!item || !pages[page]) continue;
-    pages[page].notes.push(`<div class="ws-note-item" style="position:absolute;left:${g.ml}px;top:${g.mt + top - page * step}px;width:${g.contentW}px">` +
+    pages[page].notes.push(`<div class="ws-note-item" data-kind="${kindOf(mark)}" style="position:absolute;left:${g.ml}px;top:${g.mt + top - page * step}px;width:${g.contentW}px">` +
       `<span class="ws-note-label">${escapeHtml(labels.get(mark) || '')}</span><div class="ws-note-text">${item.querySelector('.ws-note-text').innerHTML}</div></div>`);
   }
   const rule = (top, page) => {
@@ -72,10 +72,10 @@ export function printHtml(view, doc, title) {
     const header = view.fillFields(view.partHtml('header', i).html, i);
     const footer = view.fillFields(view.partHtml('footer', i).html, i);
     return `<div class="ws-page">
-<div class="ws-hf" style="left:${g.ml}px;right:${g.mr}px;bottom:${g.H - g.mt + 8}px">${header}</div>
+<div class="ws-hf ws-hf-header" style="left:${g.ml}px;right:${g.mr}px;bottom:${g.H - g.mt + 8}px">${header}</div>
 <div class="ws-doc ws-body" style="left:${g.ml}px;top:${g.mt}px;width:${g.contentW}px">${bodyHtml(page.body, root)}</div>
 <div class="ws-doc">${page.rules.join('')}${page.notes.join('')}</div>
-<div class="ws-hf" style="left:${g.ml}px;right:${g.mr}px;top:${g.H - g.mb + 8}px">${footer}</div>
+<div class="ws-hf ws-hf-footer" style="left:${g.ml}px;right:${g.mr}px;top:${g.H - g.mb + 8}px">${footer}</div>
 </div>`;
   });
 
@@ -95,7 +95,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .ws-hf { position: absolute; color: #000; font-family: ${HF_FONT}; font-size: 10pt; }
 .ws-hf p { margin: 0; }
 ${CONTENT_CSS}
-${doc.styles.css('.ws-body')}
+${doc.styles.css('.ws-body', { notes: '.ws-page > .ws-doc', header: '.ws-page > .ws-hf-header', footer: '.ws-page > .ws-hf-footer' })}
 .ws-body sup.ws-note::after { content: attr(data-label); }
 .ws-body .ws-cont { counter-increment: list-item 0 ws-ml 0; list-style-type: none; }
 .ws-body .ws-cont::before { content: none !important; }

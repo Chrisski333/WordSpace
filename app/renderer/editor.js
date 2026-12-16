@@ -291,6 +291,39 @@ export class Editor extends EventTarget {
   // Applies one CSS property to the selected text (font family, size, letter spacing, ...).
   // Without a selection, the format applies to the word at the cursor.
   setInlineStyle(property, value) {
+    this.formatInline((span) => {
+      span.style.setProperty(property, value);
+      if (!span.style.length) span.removeAttribute('style');
+    }, (inner) => {
+      inner.style.removeProperty(property);
+      if (!inner.getAttribute('style')) inner.removeAttribute('style');
+    }, (span) => {
+      span.style.setProperty(property, value);
+    }, (parent, span) => {
+      parent.style.removeProperty(property);
+      for (const p of span.style) parent.style.setProperty(p, span.style.getPropertyValue(p));
+    });
+  }
+
+  // Applies a character style (span data-style); an empty id removes the character styles.
+  applyCharacterStyle(id) {
+    this.formatInline((span) => {
+      if (id) span.dataset.style = id;
+    }, (inner) => {
+      if (inner.nodeName === 'SPAN') delete inner.dataset.style;
+    }, (span) => {
+      if (id) span.dataset.style = id;
+    }, (parent, span) => {
+      if (span.dataset.style) parent.dataset.style = span.dataset.style;
+      else delete parent.dataset.style;
+      for (const p of span.style) parent.style.setProperty(p, span.style.getPropertyValue(p));
+    });
+  }
+
+  // Formats the selection (or the word at the cursor) with spans: apply(span) formats a new
+  // span, clear(inner) removes the format from formatted text inside it, empty(span) formats the
+  // empty span at a collapsed cursor, merge(parent, span) moves the format into a parent span.
+  formatInline(apply, clear, empty, merge) {
     this.edit(() => {
       const r = this.range();
       if (!r) return;
@@ -299,7 +332,7 @@ export class Editor extends EventTarget {
       if (!current || current.collapsed) {
         // Nothing to format: insert an empty run with the format so that typing uses it.
         const span = document.createElement('span');
-        span.style.setProperty(property, value);
+        empty(span);
         span.append(document.createTextNode('\u200b'));
         current?.insertNode(span);
         const sel = window.getSelection();
@@ -310,7 +343,7 @@ export class Editor extends EventTarget {
         sel.addRange(nr);
         return;
       }
-      // The browser wraps the selection in <font face="marker">; those become styled spans.
+      // The browser wraps the selection in <font face="marker">; those become formatted spans.
       document.execCommand('styleWithCSS', false, false);
       document.execCommand('fontName', false, INLINE_MARKER);
       const fonts = [...(this.currentArea() || this.root).querySelectorAll(`font[face="${INLINE_MARKER}"], span[style*="${INLINE_MARKER}"]`)];
@@ -321,21 +354,19 @@ export class Editor extends EventTarget {
         if (font.nodeName === 'SPAN') {
           span.setAttribute('style', font.getAttribute('style'));
           span.style.removeProperty('font-family');
+          if (font.dataset.style) span.dataset.style = font.dataset.style;
         }
-        span.style.setProperty(property, value);
+        apply(span);
         while (font.firstChild) span.append(font.firstChild);
-        for (const inner of span.querySelectorAll('[style]')) {
-          inner.style.removeProperty(property);
-          if (!inner.getAttribute('style')) inner.removeAttribute('style');
-        }
+        for (const inner of span.querySelectorAll('[style], span[data-style]')) clear(inner);
         font.replaceWith(span);
         first = first || span;
         last = span;
         // A span directly inside another span with only this child: merge them.
         const parent = span.parentElement;
-        if (parent && parent.nodeName === 'SPAN' && parent.childNodes.length === 1) {
-          parent.style.removeProperty(property);
-          for (const p of span.style) parent.style.setProperty(p, span.style.getPropertyValue(p));
+        if (parent && parent.nodeName === 'SPAN' && parent.childNodes.length === 1 && !parent.classList.length) {
+          merge(parent, span);
+          if (!parent.getAttribute('style')) parent.removeAttribute('style');
           while (span.firstChild) parent.insertBefore(span.firstChild, span);
           span.remove();
           if (first === span) first = parent;
@@ -456,7 +487,8 @@ export class Editor extends EventTarget {
         let target = block;
         if (block.nodeName === 'LI' || block.nodeName === 'TD' || block.nodeName === 'TH') {
           // list items and cells keep their element; the style is a data attribute only
-          target.dataset.style = style.id;
+          if (style.id === 'normal') delete target.dataset.style;
+          else target.dataset.style = style.id;
           continue;
         }
         if (block.nodeName !== tag) target = renameElement(block, tag);

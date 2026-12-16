@@ -15,6 +15,7 @@ import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { DOCX_FORMATS, definitionOf } from '../lists.js';
 import { defaultNoteFormats, kindOf } from '../notes.js';
+import { WORD_STYLE_IDS, WORD_STYLE_NAMES, isBuiltIn } from '../styles.js';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
@@ -24,6 +25,10 @@ const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
   'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" ' +
   'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w14"';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+// numbering.xml also holds picture bullets (VML)
+const NUMBERING_NS = `${NS} xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"`;
+// number formats that Word 2010 writes as a custom format with a fallback
+const CUSTOM_FORMATS = { 'decimal-zero3': '001, 002, 003, ...', 'decimal-zero4': '0001, 0002, 0003, ...' };
 const MM_TWIPS = 1440 / 25.4;
 const PX_TWIPS = 15;
 const PX_EMU = 9525;
@@ -119,7 +124,7 @@ class DocxWriter {
     else if (extra.styleId) styleId = extra.styleId;
     else if (block.dataset.style && block.dataset.style !== 'normal') {
       const ws = block.dataset.style;
-      styleId = /^heading[1-6]$/.test(ws) ? `Heading${ws.slice(7)}` : this.doc.styles.get(ws) ? styleIdFor(ws) : null;
+      styleId = this.doc.styles.get(ws)?.type === 'paragraph' || /^heading[1-6]$/.test(ws) ? wordStyleId(ws) : null;
     }
     let p = '';
     if (styleId) p += `<w:pStyle w:val="${esc(styleId)}"/>`;
@@ -324,13 +329,21 @@ class DocxWriter {
         const hanging = Math.round((l.indent - l.pos) * 20);
         const ind = hanging >= 0 ? `w:hanging="${hanging}"` : `w:firstLine="${-hanging}"`;
         let rPr = '';
-        if (l.font) rPr += `<w:rFonts w:ascii="${esc(l.font)}" w:hAnsi="${esc(l.font)}" w:cs="${esc(l.font)}"${l.format === 'bullet' ? ' w:hint="default"' : ''}/>`;
+        const font = l.format === 'bullet' && l.picture ? 'Symbol' : l.font;
+        if (font) rPr += `<w:rFonts w:ascii="${esc(font)}" w:hAnsi="${esc(font)}" w:cs="${esc(font)}"${l.format === 'bullet' ? ' w:hint="default"' : ''}/>`;
         if (l.bold) rPr += '<w:b/>';
+        if (l.italic) rPr += '<w:i/>';
         if (l.color) rPr += `<w:color w:val="${l.color.slice(1).toUpperCase()}"/>`;
         if (l.size) rPr += `<w:sz w:val="${Math.round(l.size * 2)}"/>`;
-        xml += `<w:lvl w:ilvl="${level}"><w:start w:val="${l.start}"/><w:numFmt w:val="${DOCX_FORMATS[l.format] || 'decimal'}"/>` +
+        const numFmt = CUSTOM_FORMATS[l.format]
+          ? `<mc:AlternateContent><mc:Choice Requires="w14"><w:numFmt w:val="custom" w:format="${CUSTOM_FORMATS[l.format]}"/></mc:Choice>` +
+            '<mc:Fallback><w:numFmt w:val="decimal"/></mc:Fallback></mc:AlternateContent>'
+          : `<w:numFmt w:val="${DOCX_FORMATS[l.format] || 'decimal'}"/>`;
+        const restart = level > 0 && l.restart !== level ? `<w:lvlRestart w:val="${l.restart}"/>` : '';
+        const picture = l.format === 'bullet' && l.picture ? `<w:lvlPicBulletId w:val="${this.pictureBullet(l.picture)}"/>` : '';
+        xml += `<w:lvl w:ilvl="${level}"><w:start w:val="${l.start}"/>${numFmt}${restart}` +
           `${l.legal ? '<w:isLgl/>' : ''}${l.follow !== 'tab' ? `<w:suff w:val="${l.follow}"/>` : ''}` +
-          `<w:lvlText w:val="${esc(l.text)}"/><w:lvlJc w:val="${l.align}"/>` +
+          `<w:lvlText w:val="${esc(l.picture && l.format === 'bullet' ? '\uf0b7' : l.text)}"/>${picture}<w:lvlJc w:val="${l.align}"/>` +
           `<w:pPr><w:ind w:left="${Math.round(l.indent * 20)}" ${ind}/></w:pPr>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:lvl>`;
       });
       xml += '</w:abstractNum>';
@@ -344,6 +357,29 @@ class DocxWriter {
     this.numLevels = this.numLevels || new Map();
     this.numLevels.set(numId, levels);
     return numId;
+  }
+
+  // A picture bullet (w:numPicBullet with its image in numbering.xml.rels). Returns its id.
+  pictureBullet(dataUrl) {
+    this.picBullets = this.picBullets || [];
+    const known = this.picBullets.find((b) => b.url === dataUrl);
+    if (known) return known.id;
+    const m = /^data:image\/(png|jpeg|gif);base64,(.*)$/.exec(dataUrl);
+    const id = this.picBullets.length;
+    const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+    const name = `media/bullet${id + 1}.${ext}`;
+    this.media.push({ name: `word/${name}`, data: Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)) });
+    this.picBullets.push({ url: dataUrl, id, rid: `rId${id + 1}`, name });
+    return id;
+  }
+
+  numberingXml() {
+    const pics = (this.picBullets || []).map((b) => `<w:numPicBullet w:numPicBulletId="${b.id}"><w:pict>` +
+      `<v:shape id="_x0000_i${1025 + b.id}" type="#_x0000_t75" style="width:9pt;height:9pt" o:bullet="t">` +
+      `<v:imagedata r:id="${b.rid}" o:title=""/></v:shape></w:pict></w:numPicBullet>`).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering ${NUMBERING_NS}>${pics}${this.abstracts.join('')}` +
+      `${this.nums.map((n) => `<w:num w:numId="${n.numId}"><w:abstractNumId w:val="${n.abstractId}"/>${Object.entries(n.overrides || {})
+        .map(([l, v]) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${v}"/></w:lvlOverride>`).join('')}</w:num>`).join('')}</w:numbering>`;
   }
 
   // A numbering of the same definition that starts "level" at "value" (an item with value).
@@ -536,7 +572,7 @@ class DocxWriter {
       let body = await this.blocks(holder, 1, { inNote: true });
       // the number of the note at the start of its first paragraph, and the paragraph style
       const mark = `<w:r><w:rPr><w:rStyle w:val="${refStyle}"/></w:rPr><w:${ref}/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>`;
-      body = body.replace(/<w:p>(<w:pPr>)?/, (m, pPr) => (pPr ? `<w:p><w:pPr><w:pStyle w:val="${textStyle}"/>` : `<w:p><w:pPr><w:pStyle w:val="${textStyle}"/></w:pPr>`));
+      body = body.replace(/<w:p>(?!<w:pPr><w:pStyle)(<w:pPr>)?/, (m, pPr) => (pPr ? `<w:p><w:pPr><w:pStyle w:val="${textStyle}"/>` : `<w:p><w:pPr><w:pStyle w:val="${textStyle}"/></w:pPr>`));
       body = body.replace(/(<w:p><w:pPr>.*?<\/w:pPr>)/, `$1${mark}`);
       body = body.replace(/<w:p>(?!<w:pPr>)/g, `<w:p><w:pPr><w:pStyle w:val="${textStyle}"/></w:pPr>`);
       xml += `<w:${element} w:id="${i + 1}">${body}</w:${element}>`;
@@ -551,6 +587,10 @@ class DocxWriter {
     holder.append(sanitizeFragment(html));
     let body = await this.blocks(holder, 1, { inNote: true });
     if (!body) body = '<w:p/>';
+    // Word's "Header" and "Footer" styles for paragraphs without a style of their own
+    const hfStyle = part === 'header' ? 'Header' : 'Footer';
+    body = body.replace(/<w:p\/>/g, '<w:p></w:p>').replace(/<w:p>(?!<w:pPr><w:pStyle)(<w:pPr>)?/g,
+      (m, pPr) => (pPr ? `<w:p><w:pPr><w:pStyle w:val="${hfStyle}"/>` : `<w:p><w:pPr><w:pStyle w:val="${hfStyle}"/></w:pPr>`));
     // {PAGE} and {PAGES} become fields
     const field = (instr) => '</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
       `<w:r><w:instrText xml:space="preserve"> ${instr} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>` +
@@ -639,9 +679,11 @@ class DocxWriter {
     zip.add('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
     zip.add('word/styles.xml', stylesXml(doc.styles));
     zip.add('word/settings.xml', settingsXml(hf, formats));
-    zip.add('word/numbering.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering ${NS}>${this.abstracts.join('')}` +
-      `${this.nums.map((n) => `<w:num w:numId="${n.numId}"><w:abstractNumId w:val="${n.abstractId}"/>${Object.entries(n.overrides || {})
-        .map(([l, v]) => `<w:lvlOverride w:ilvl="${l}"><w:startOverride w:val="${v}"/></w:lvlOverride>`).join('')}</w:num>`).join('')}</w:numbering>`);
+    zip.add('word/numbering.xml', this.numberingXml());
+    if (this.picBullets?.length) {
+      zip.add('word/_rels/numbering.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        this.picBullets.map((b) => `<Relationship Id="${b.rid}" Type="${REL}/image" Target="${b.name}"/>`).join('') + '</Relationships>');
+    }
     zip.add('word/footnotes.xml', footnotes);
     zip.add('word/endnotes.xml', endnotes);
     zip.add('word/fontTable.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:fonts ${NS}/>`);
@@ -670,6 +712,7 @@ export function mergeFormat(format, element) {
   if (tag === 'SUB') f.vertAlign = 'subscript';
   if (tag === 'SUP') f.vertAlign = 'superscript';
   if (tag === 'CODE') f.font = 'Consolas';
+  if (tag === 'SPAN' && element.dataset.style) f.charStyle = element.dataset.style;
   const s = element.style;
   if (!s) return f;
   if (s.fontWeight) f.bold = s.fontWeight === 'bold' || parseInt(s.fontWeight, 10) >= 600;
@@ -726,7 +769,8 @@ function featureProps(map) {
 
 function runProps(f) {
   let p = '';
-  if (f.link) p += '<w:rStyle w:val="Hyperlink"/>';
+  if (f.charStyle) p += `<w:rStyle w:val="${esc(wordStyleId(f.charStyle))}"/>`;
+  else if (f.link) p += '<w:rStyle w:val="Hyperlink"/>';
   if (f.font) {
     const font = esc(f.font);
     p += `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>`;
@@ -771,26 +815,52 @@ function styleIdFor(id) {
   return id.startsWith('w-') && clean.length > 2 ? clean.slice(2) : `WS${clean}`;
 }
 
-function styleXml(s, wordId, name, type = 'paragraph', extra = '') {
-  let pPr = '';
-  const spacing = `<w:spacing w:before="${Math.round((s.before || 0) * 20)}" w:after="${Math.round((s.after || 0) * 20)}" w:line="${Math.round((s.lineHeight || 100) * 2.4)}" w:lineRule="auto"/>`;
-  pPr += spacing;
-  if (s.indent || s.firstLine) {
-    pPr += `<w:ind w:left="${Math.round((s.indent || 0) * 20)}"${s.firstLine ? (s.firstLine < 0 ? ` w:hanging="${Math.round(-s.firstLine * 20)}"` : ` w:firstLine="${Math.round(s.firstLine * 20)}"`) : ''}/>`;
-  }
-  if (s.align && s.align !== 'left') pPr += `<w:jc w:val="${s.align === 'justify' ? 'both' : s.align}"/>`;
-  if (s.headingLevel) pPr += `<w:outlineLvl w:val="${s.headingLevel - 1}"/>`;
+// The w:styleId of one of our styles (Word's own ids for the built-in styles).
+function wordStyleId(id) {
+  return WORD_STYLE_IDS[id] || styleIdFor(id);
+}
+
+function styleXml(s) {
+  const wordId = wordStyleId(s.id);
+  const name = isBuiltIn(s.id) ? WORD_STYLE_NAMES[s.id] : s.name || s.id;
+  const character = s.type === 'character';
   let rPr = '';
   if (s.family) rPr += `<w:rFonts w:ascii="${esc(s.family)}" w:hAnsi="${esc(s.family)}" w:cs="${esc(s.family)}"/>`;
   if (s.bold) rPr += '<w:b/><w:bCs/>';
   if (s.italic) rPr += '<w:i/><w:iCs/>';
+  if (s.allCaps) rPr += '<w:caps/>';
+  if (s.smallCaps) rPr += '<w:smallCaps/>';
   if (s.color) rPr += `<w:color w:val="${s.color.replace('#', '')}"/>`;
-  rPr += `<w:sz w:val="${Math.round((s.size || 11) * 2)}"/><w:szCs w:val="${Math.round((s.size || 11) * 2)}"/>`;
+  if (s.spacing) rPr += `<w:spacing w:val="${Math.round(s.spacing * 20)}"/>`;
+  if (s.size || !character) rPr += `<w:sz w:val="${Math.round((s.size || 11) * 2)}"/><w:szCs w:val="${Math.round((s.size || 11) * 2)}"/>`;
   if (s.underline) rPr += '<w:u w:val="single"/>';
-  const next = s.next && s.next !== s.id ? `<w:next w:val="${s.next === 'normal' ? 'Normal' : /^heading\d$/.test(s.next) ? `Heading${s.next.slice(7)}` : styleIdFor(s.next)}"/>` : '';
+  if (s.shading && character) rPr += `<w:shd w:val="clear" w:color="auto" w:fill="${s.shading.slice(1)}"/>`;
+  if (s.vertAlign) rPr += `<w:vertAlign w:val="${s.vertAlign === 'sub' ? 'subscript' : 'superscript'}"/>`;
+  const quick = s.quick ? '<w:qFormat/>' : '';
+  if (character) {
+    return `<w:style w:type="character" w:styleId="${esc(wordId)}"><w:name w:val="${esc(name)}"/><w:basedOn w:val="DefaultParagraphFont"/>` +
+      `${quick}${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:style>`;
+  }
+  let pPr = '';
+  if (s.border) {
+    const line = (side) => `<w:${side} w:val="single" w:sz="4" w:space="${side === 'top' || side === 'bottom' ? 10 : 4}" w:color="${(s.borderColor || '#000000').slice(1)}"/>`;
+    const sides = { bottom: ['bottom'], 'top-bottom': ['top', 'bottom'], box: ['top', 'left', 'bottom', 'right'] }[s.border] || [];
+    pPr += `<w:pBdr>${sides.map(line).join('')}</w:pBdr>`;
+  }
+  if (s.shading) pPr += `<w:shd w:val="clear" w:color="auto" w:fill="${s.shading.slice(1)}"/>`;
+  pPr += `<w:spacing w:before="${Math.round((s.before || 0) * 20)}" w:after="${Math.round((s.after || 0) * 20)}" w:line="${Math.round((s.lineHeight || 100) * 2.4)}" w:lineRule="auto"/>`;
+  if (s.indent || s.firstLine || s.right) {
+    pPr += `<w:ind w:left="${Math.round((s.indent || 0) * 20)}"${s.right ? ` w:right="${Math.round(s.right * 20)}"` : ''}` +
+      `${s.firstLine ? (s.firstLine < 0 ? ` w:hanging="${Math.round(-s.firstLine * 20)}"` : ` w:firstLine="${Math.round(s.firstLine * 20)}"`) : ''}/>`;
+  }
+  if (s.contextual) pPr += '<w:contextualSpacing/>';
+  if (s.align && s.align !== 'left') pPr += `<w:jc w:val="${s.align === 'justify' ? 'both' : s.align}"/>`;
+  if (s.headingLevel) pPr += `<w:outlineLvl w:val="${s.headingLevel - 1}"/>`;
+  const next = s.next && s.next !== s.id ? `<w:next w:val="${esc(wordStyleId(s.next))}"/>` : '';
   const basedOn = wordId === 'Normal' ? '' : '<w:basedOn w:val="Normal"/>';
-  return `<w:style w:type="${type}"${wordId === 'Normal' ? ' w:default="1"' : ''} w:styleId="${esc(wordId)}"><w:name w:val="${esc(name)}"/>${basedOn}${next}${extra}` +
-    `<w:qFormat/><w:pPr>${pPr}</w:pPr><w:rPr>${rPr}</w:rPr></w:style>`;
+  const priority = s.headingLevel ? '<w:uiPriority w:val="9"/>' : '';
+  return `<w:style w:type="paragraph"${wordId === 'Normal' ? ' w:default="1"' : ''} w:styleId="${esc(wordId)}"><w:name w:val="${esc(name)}"/>${basedOn}${next}${priority}` +
+    `${quick}<w:pPr>${pPr}</w:pPr><w:rPr>${rPr}</w:rPr></w:style>`;
 }
 
 function stylesXml(styles) {
@@ -800,18 +870,8 @@ function stylesXml(styles) {
     `<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:eastAsia="${font}" w:hAnsi="${font}" w:cs="${font}"/>` +
     `<w:sz w:val="${Math.round(normal.size * 2)}"/><w:szCs w:val="${Math.round(normal.size * 2)}"/><w:lang w:val="de-DE"/></w:rPr></w:rPrDefault>` +
     '<w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>';
-  for (const s of styles.styles) {
-    if (s.id === 'normal') xml += styleXml(s, 'Normal', 'Normal');
-    else if (/^heading[1-6]$/.test(s.id)) xml += styleXml(s, `Heading${s.headingLevel}`, `heading ${s.headingLevel}`, 'paragraph', '<w:uiPriority w:val="9"/>');
-    else xml += styleXml(s, styleIdFor(s.id), s.name || s.id);
-  }
-  xml += '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0"/><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style>' +
-    '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>' +
-    '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr></w:style>' +
-    '<w:style w:type="character" w:styleId="FootnoteReference"><w:name w:val="footnote reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>' +
-    '<w:style w:type="paragraph" w:styleId="EndnoteText"><w:name w:val="endnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr></w:style>' +
-    '<w:style w:type="character" w:styleId="EndnoteReference"><w:name w:val="endnote reference"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>' +
+  for (const s of styles.styles) xml += styleXml(s);
+  xml += '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>' +
     '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>' +
     '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:style>';
   return xml + '</w:styles>';
@@ -830,6 +890,7 @@ function contentTypes(parts) {
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>' +
+    '<Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/>' +
     `<Override PartName="/word/document.xml" ContentType="${main}.document.main+xml"/>` +
     `<Override PartName="/word/styles.xml" ContentType="${main}.styles+xml"/>` +
     `<Override PartName="/word/settings.xml" ContentType="${main}.settings+xml"/>` +

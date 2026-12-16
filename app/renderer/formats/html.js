@@ -30,7 +30,7 @@ export function notesHtml(html, formats) {
     const label = labels.get(mark);
     mark.removeAttribute('contenteditable');
     mark.innerHTML = `<a href="#ws-note-${i + 1}" id="ws-ref-${i + 1}">${escapeHtml(label)}</a>`;
-    lists[kindOf(mark)].push(`<div class="ws-note-item" id="ws-note-${i + 1}"><a class="ws-note-label" href="#ws-ref-${i + 1}">${escapeHtml(label)}</a>` +
+    lists[kindOf(mark)].push(`<div class="ws-note-item" data-kind="${kindOf(mark)}" id="ws-note-${i + 1}"><a class="ws-note-label" href="#ws-ref-${i + 1}">${escapeHtml(label)}</a>` +
       `<div class="ws-note-text">${mark.dataset.note || ''}</div></div>`);
   });
   let out = '';
@@ -50,7 +50,7 @@ export function writeHtml(doc, title) {
 <style>
 body { max-width: 800px; margin: 2em auto; padding: 0 1em; background: #fff; }
 ${CONTENT_CSS}
-${doc.styles.css('.ws-doc')}
+${doc.styles.css('.ws-doc', { notes: '.ws-doc .ws-notes-list' })}
 .ws-doc sup.ws-note::after { content: none; }
 .ws-doc sup.ws-note a, .ws-doc a.ws-note-label { text-decoration: none; }
 .ws-doc .ws-notes-list h2 { font-size: 11pt; }

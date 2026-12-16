@@ -11,7 +11,7 @@
 // Nesting, the number of tokens and the size of pictures are limited.
 
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
-import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
+import { StyleSet, builtInStyles, blankStyle, builtInIdOf, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
 import { FormatError } from './txtp.js';
@@ -30,7 +30,8 @@ const CHARSETS = {
   161: 'windows-1253', 162: 'windows-1254', 163: 'windows-1258', 177: 'windows-1255', 178: 'windows-1256',
   186: 'windows-1257', 204: 'windows-1251', 222: 'windows-874', 238: 'windows-1250',
 };
-const NFC = { 0: 'decimal', 1: 'upper-roman', 2: 'lower-roman', 3: 'upper-alpha', 4: 'lower-alpha', 22: 'decimal-leading-zero', 23: 'bullet', 255: 'none' };
+const NFC = { 0: 'decimal', 1: 'upper-roman', 2: 'lower-roman', 3: 'upper-alpha', 4: 'lower-alpha', 5: 'ordinal', 6: 'cardinal-text',
+  7: 'ordinal-text', 9: 'chicago', 18: 'decimal-enclosed-circle', 22: 'decimal-leading-zero', 23: 'bullet', 255: 'none' };
 const PAGE_FORMATS = { pgndec: 'arabic', pgnucrm: 'roman', pgnlcrm: 'lowerRoman', pgnucltr: 'upper', pgnlcltr: 'lower' };
 const NOTE_FORMATS = { ftnnar: 'arabic', ftnnrlc: 'roman', ftnnruc: 'roman', ftnnalc: 'lower', ftnnauc: 'upper', ftnnchi: 'symbols' };
 const ENDNOTE_FORMATS = { aftnnar: 'arabic', aftnnrlc: 'roman', aftnnruc: 'roman', aftnnalc: 'lower', aftnnauc: 'upper', aftnnchi: 'symbols' };
@@ -53,12 +54,12 @@ function el(tag) {
 
 function newChar() {
   return { bold: false, italic: false, underline: false, strike: false, size: 24, font: -1, color: 0, background: 0,
-    vert: '', caps: false, smallCaps: false, hidden: false, spacing: 0 };
+    vert: '', caps: false, smallCaps: false, hidden: false, spacing: 0, charStyle: -1 };
 }
 
 function newPara() {
   return { align: '', li: 0, ri: 0, fi: 0, sb: null, sa: null, sl: 0, slmult: 0, pageBreak: false, intbl: false,
-    style: 0, ls: 0, ilvl: 0, outline: -1, shading: -1, pnType: null };
+    style: 0, ls: 0, ilvl: 0, outline: -1, shading: -1, pnType: null, borders: '', borderColor: -1, contextual: false };
 }
 
 class RtfReader {
@@ -70,6 +71,7 @@ class RtfReader {
     this.colors = [null];       // index -> '#rrggbb' (0: automatic)
     this.styles = new Map();    // index -> {name, char, para, next}
     this.seenLists = new Set(); // list keys that already had a top list
+    this.listPictures = [];     // data: URLs of \\listpicture
     this.lists = new Map();     // listid -> levels [{format, start, text}]
     this.overrides = new Map(); // ls -> {listid, starts: Map(level -> start)}
     this.codepage = 'windows-1252';
@@ -79,6 +81,9 @@ class RtfReader {
     this.noteFormats = defaultNoteFormats();
     this.styleSet = new StyleSet();
     this.styleMap = new Map();  // style index -> {tag, id}
+    this.charStyles = new Map();     // \cs index -> {name, char}
+    this.charStyleMap = new Map();   // \cs index -> our id (or null)
+    this.builtInTaken = new Set();
     this.headingsTaken = new Set();
     this.listCounters = new Map();
     this.bytes = [];            // pending \'hh bytes
@@ -265,7 +270,7 @@ class RtfReader {
     if (s.groupStart) {
       s.groupStart = false;
       if (this.destination(name, param)) return;
-      if (s.star) {
+      if (s.star && !(name === 'cs' && s.dest === 'stylesheet')) {
         s.dest = 'skip';
         return;
       }
@@ -354,6 +359,11 @@ class RtfReader {
       case 'ilvl': pa.ilvl = Math.max(0, Math.min(8, param || 0)); break;
       case 'outlinelevel': pa.outline = param ?? -1; break;
       case 'cbpat': pa.shading = param ?? -1; break;
+      case 'cs': if (s.dest === 'stylesheet') { s.styleIndex = param || 0; s.charStyleDef = true; } else ch.charStyle = param ?? -1; break;
+      case 'contextualspace': pa.contextual = true; break;
+      case 'sqformat': if (s.dest === 'stylesheet') s.quickStyle = true; break;
+      case 'brdrt': case 'brdrb': case 'brdrl': case 'brdrr': pa.borders += name[4]; this.lastBorder = 'para'; break;
+      case 'box': pa.borders = 'tblr'; this.lastBorder = 'para'; break;
       case 'pnlvlblt': pa.pnType = 'bullet'; break;
       case 'pnlvlbody': if (!pa.pnType || pa.pnType === 'bullet') pa.pnType = 'decimal'; break;
       case 'pnlvl': pa.ilvl = Math.max(0, Math.min(8, (param || 1) - 1)); if (!pa.pnType) pa.pnType = 'decimal'; break;
@@ -408,14 +418,14 @@ class RtfReader {
       case 'clcbpat': this.cellDef().shading = param ?? 0; break;
       case 'clvertalc': this.cellDef().valign = 'middle'; break;
       case 'clvertalb': this.cellDef().valign = 'bottom'; break;
-      case 'clbrdrt': case 'clbrdrb': case 'clbrdrl': case 'clbrdrr': this.cellDef().borderSide = name.slice(6); this.cellDef().borders[name.slice(6)] = { width: 1, style: 'solid', color: 0 }; break;
+      case 'clbrdrt': case 'clbrdrb': case 'clbrdrl': case 'clbrdrr': this.lastBorder = 'cell'; this.cellDef().borderSide = name.slice(6); this.cellDef().borders[name.slice(6)] = { width: 1, style: 'solid', color: 0 }; break;
       case 'brdrnone': case 'brdrnil': this.setBorder({ style: 'none' }); break;
       case 'brdrs': case 'brdrth': case 'brdrsh': this.setBorder({ style: 'solid' }); break;
       case 'brdrdb': this.setBorder({ style: 'double' }); break;
       case 'brdrdot': this.setBorder({ style: 'dotted' }); break;
       case 'brdrdash': case 'brdrdashsm': this.setBorder({ style: 'dashed' }); break;
       case 'brdrw': this.setBorder({ width: Math.max(1, Math.round((param || 15) / 15)) }); break;
-      case 'brdrcf': this.setBorder({ color: param || 0 }); break;
+      case 'brdrcf': if (this.lastBorder === 'para') pa.borderColor = param || 0; else this.setBorder({ color: param || 0 }); break;
       case 'cellx': {
         const def = this.cellDef();
         def.x = param || 0;
@@ -474,6 +484,7 @@ class RtfReader {
       case 'info': s.dest = 'skip'; return true;
       case 'title': s.dest = 'title'; s.owner = true; s.textBuf = ''; return true;
       case 'listtable': s.dest = 'listtable'; return true;
+      case 'listpicture': if (parentDest === 'listtable') { s.dest = 'listpicture'; return true; } break;
       case 'listoverridetable': s.dest = 'listoverridetable'; return true;
       case 'list': if (parentDest === 'listtable') { s.dest = 'list'; s.owner = true; s.list = { id: 0, levels: [] }; return true; } break;
       case 'listlevel': if (parentDest === 'list') { s.dest = 'listlevel'; s.owner = true; s.level = { format: 'decimal', start: 1 }; s.list = this.stack[this.stack.length - 1].list; return true; } break;
@@ -494,6 +505,7 @@ class RtfReader {
         break;
       case 'pict':
         if (parentDest === 'skip') return false;
+        s.forList = parentDest === 'listpicture';
         s.dest = 'pict';
         s.owner = true;
         s.pict = { type: null, hex: [], w: 0, h: 0, sx: 100, sy: 100, size: 0 };
@@ -582,7 +594,8 @@ class RtfReader {
         this.endAnnotation(closing);
         break;
       case 'pict':
-        this.picture(closing.pict);
+        if (closing.forList) this.listPicture(closing.pict);
+        else this.picture(closing.pict);
         break;
       case 'listlevel':
         closing.list.levels.push(closing.level);
@@ -713,7 +726,7 @@ class RtfReader {
       case 'stylesheet': {
         if (str.includes(';')) {
           const name = ((s.styleName || '') + str.slice(0, str.indexOf(';'))).trim();
-          this.styles.set(s.styleIndex ?? 0, { name, char: { ...s.char }, para: { ...s.para } });
+          (s.charStyleDef ? this.charStyles : this.styles).set(s.styleIndex ?? 0, { name, char: { ...s.char }, para: { ...s.para }, quick: !!s.quickStyle });
           s.styleName = '';
         } else {
           s.styleName = (s.styleName || '') + str;
@@ -775,7 +788,20 @@ class RtfReader {
     const comment = target === this.body && this.openComments.length ? this.openComments[0] : '';
     const key = JSON.stringify(this.state.char) + (target.link ? '|a' : '') + (comment ? `|c${comment}` : '');
     if (!target.run || target.runKey !== key || !target.run.isConnected && target.run.parentNode === null) {
-      const span = this.spanFor(this.state.char, this.paraStyleChar());
+      const charStyle = this.characterStyle(this.state.char.charStyle);
+      let base = this.paraStyleChar();
+      if (charStyle) {
+        // the formatting of the character style is not direct formatting
+        const cs = this.charStyles.get(this.state.char.charStyle).char;
+        const plain = newChar();
+        base = { ...base };
+        for (const k of Object.keys(plain)) if (k !== 'charStyle' && cs[k] !== plain[k]) base[k] = cs[k];
+      }
+      let span = this.spanFor(this.state.char, base);
+      if (charStyle) {
+        span ||= el('span');
+        span.dataset.style = charStyle;
+      }
       let parent = target.link && target.link.isConnected !== undefined ? target.link : target.para;
       if (comment) {
         const mark = el('span');
@@ -912,6 +938,9 @@ class RtfReader {
       case 'b': level.bold = on; return true;
       case 'cf': level.colorIndex = param ?? 0; return true;
       case 'fs': if (param > 0) level.size = param / 2; return true;
+      case 'i': level.italic = on; return true;
+      case 'levelnorestart': level.noRestart = on; return true;
+      case 'levelpicture': level.pictureIndex = param ?? 0; return true;
       default: return false;
     }
   }
@@ -935,9 +964,11 @@ class RtfReader {
       const indent = l.li !== undefined ? l.li / 20 : undefined;
       const pos = indent !== undefined ? indent + (l.fi || 0) / 20 : undefined;
       const font = l.fontIndex !== undefined ? this.fonts.get(l.fontIndex)?.name || '' : '';
+      const picture = l.format === 'bullet' && l.pictureIndex !== undefined ? this.listPictures[l.pictureIndex] || '' : '';
       return cleanLevel({
         format: l.format, text, start: l.start ?? 1, align: l.align, follow: l.follow, legal: !!l.legal,
-        pos, indent, font, bold: !!l.bold, color: l.colorIndex ? this.colors[l.colorIndex] || '' : '', size: l.size || 0,
+        pos, indent, font: picture ? '' : font, bold: !!l.bold, italic: !!l.italic, color: l.colorIndex ? this.colors[l.colorIndex] || '' : '',
+        size: l.size || 0, restart: l.noRestart ? 0 : i, picture,
       }, i, l.format === 'bullet');
     });
   }
@@ -1104,6 +1135,18 @@ class RtfReader {
 
   // ---- pictures -----------------------------------------------------------
 
+  // A picture of \\listpicture (for picture bullets).
+  listPicture(pict) {
+    if (!pict.type || pict.size > 280000 || !/^image\/(png|jpeg)$/.test(pict.type)) {
+      this.listPictures.push('');
+      return;
+    }
+    const hex = pict.hex.join('');
+    let s = '';
+    for (let i = 0; i < hex.length; i += 2) s += String.fromCharCode(parseInt(hex.substr(i, 2), 16));
+    this.listPictures.push(`data:${pict.type};base64,${btoa(s)}`);
+  }
+
   picture(pict) {
     if (!pict.type || pict.size > MAX_PICTURE * 2 || ++this.pictures > 2000) return;
     const hex = pict.hex.join('');
@@ -1133,6 +1176,16 @@ class RtfReader {
         this.setStyle(`heading${level}`, style);
       }
       result = { tag: `H${level}`, id: `heading${level}` };
+    } else if (style && index !== 0 && builtInIdOf(style.name) && !/^heading|^normal$/.test(builtInIdOf(style.name)) &&
+      builtInStyles().find((b) => b.id === builtInIdOf(style.name)).type === 'paragraph') {
+      // Word's built-in styles (Title, Quote, footnote text, ...)
+      const id = builtInIdOf(style.name);
+      if (!this.builtInTaken.has(id)) {
+        this.builtInTaken.add(id);
+        this.setStyle(id, style);
+      }
+      // the styles of notes, headers and footers apply there by themselves
+      if (!['footnoteText', 'endnoteText', 'header', 'footer'].includes(id)) result = { tag: 'P', id };
     } else if (style && index !== 0 && !PLAIN.has(style.name.toLowerCase()) && this.styleSet.styles.length < 200) {
       const id = `r-${style.name.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || index}`;
       this.setStyle(id, style);
@@ -1143,19 +1196,51 @@ class RtfReader {
   }
 
   setStyle(ourId, style) {
-    const base = builtInStyles().find((b) => b.id === ourId) || builtInStyles()[0];
+    const base = builtInStyles().find((b) => b.id === ourId) || blankStyle();
     const c = style.char;
     const p = style.para;
     const size = (c.size || 24) / 2;
+    const color = (i) => (i >= 0 && this.colors[i]) || '';
+    const b = p.borders || '';
     this.styleSet.set({
-      ...base, id: ourId, name: base.id === ourId ? '' : style.name.slice(0, 64),
+      ...base, id: ourId, name: base.id === ourId ? '' : style.name.slice(0, 64), type: 'paragraph', quick: base.id === ourId ? base.quick : !!style.quick,
       headingLevel: /^heading\d$/.test(ourId) ? Number(ourId.slice(7)) : 0,
       family: this.fonts.get(c.font >= 0 ? c.font : this.defaultFont)?.name || '', size,
       bold: !!c.bold, italic: !!c.italic, underline: !!c.underline, color: this.colors[c.color] || '',
       align: p.align || 'left', before: (p.sb || 0) / 20, after: (p.sa || 0) / 20,
       lineHeight: p.sl && p.slmult ? Math.round(p.sl / 240 * 100) : p.sl ? Math.round(Math.abs(p.sl) / 20 / (size * SINGLE_LINE) * 100) : 100,
-      indent: (p.li || 0) / 20, firstLine: (p.fi || 0) / 20,
+      indent: (p.li || 0) / 20, firstLine: (p.fi || 0) / 20, right: (p.ri || 0) / 20,
+      spacing: c.spacing || 0, smallCaps: !!c.smallCaps, allCaps: !!c.caps,
+      border: /t/.test(b) && /b/.test(b) && /l/.test(b) && /r/.test(b) ? 'box' : /t/.test(b) && /b/.test(b) ? 'top-bottom' : /b/.test(b) ? 'bottom' : '',
+      borderColor: b ? color(p.borderColor) : '', shading: color(p.shading), contextual: !!p.contextual,
     });
+  }
+
+  // Our id of a character style (\cs), made on first use (null: none or one shown by its element).
+  characterStyle(index) {
+    if (index === undefined || index < 0 || !this.charStyles.has(index)) return null;
+    if (this.charStyleMap.has(index)) return this.charStyleMap.get(index);
+    const style = this.charStyles.get(index);
+    let id = builtInIdOf(style.name);
+    if (id && (builtInStyles().find((b) => b.id === id)?.type !== 'character' || this.builtInTaken.has(id))) id = null;
+    if (!id && (/^default paragraph font$/i.test(style.name) || this.styleSet.styles.length >= 200)) {
+      this.charStyleMap.set(index, null);
+      return null;
+    }
+    id ||= `r-${style.name.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || `cs${index}`}`;
+    this.builtInTaken.add(id);
+    const c = style.char;
+    const base = builtInStyles().find((b) => b.id === id);
+    this.styleSet.set(blankStyle({
+      id, name: base ? '' : style.name.slice(0, 64), type: 'character', quick: base ? !!base.quick : !!style.quick, after: 0, lineHeight: 100,
+      size: c.size !== 24 ? c.size / 2 : 0, family: c.font >= 0 ? this.fonts.get(c.font)?.name || '' : '',
+      bold: !!c.bold, italic: !!c.italic, underline: !!c.underline, color: this.colors[c.color] || '',
+      spacing: c.spacing || 0, smallCaps: !!c.smallCaps, allCaps: !!c.caps,
+      shading: c.background ? this.colors[c.background] || '' : '', vertAlign: c.vert === 'super' || c.vert === 'sub' ? c.vert : '',
+    }));
+    const result = ['hyperlink', 'footnoteReference', 'endnoteReference'].includes(id) ? null : id;
+    this.charStyleMap.set(index, result);
+    return result;
   }
 
   // A span with the character format that differs from the paragraph's style (null if none).

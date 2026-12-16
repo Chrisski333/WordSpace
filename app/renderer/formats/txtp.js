@@ -23,7 +23,7 @@ import { MediaStore } from '../media.js';
 import { flattenSections, groupSections } from '../columns.js';
 import { definitionOf, definitionToString } from '../lists.js';
 import { defaultHeaderFooter, defaultPage } from '../pages.js';
-import { SINGLE_LINE, StyleSet, builtInStyles, isBuiltIn } from '../styles.js';
+import { SINGLE_LINE, StyleSet, blankStyle, builtInStyles, isBuiltIn, isElementStyle } from '../styles.js';
 import { sanitizeFragment, sanitizeNoteHtml } from '../sanitize.js';
 import { NOTE_FORMATS, defaultNoteFormats, kindOf } from '../notes.js';
 import { t } from '../i18n.js';
@@ -152,21 +152,34 @@ function parseStyles(el, set) {
     if (s.nodeName !== 'style' || ++count > 500) continue;
     const id = (s.getAttribute('id') || '').slice(0, 64);
     if (!id) continue;
-    const base = builtInStyles().find((b) => b.id === id) || builtInStyles()[0];
+    const base = builtInStyles().find((b) => b.id === id) || blankStyle();
+    const has = (name) => s.hasAttribute(name);
+    const type = isBuiltIn(id) ? base.type : s.getAttribute('type') === 'character' ? 'character' : 'paragraph';
     const style = {
       ...base,
       id,
+      type,
       name: isBuiltIn(id) ? '' : (s.getAttribute('name') || id).slice(0, 64),
       headingLevel: isBuiltIn(id) ? base.headingLevel : num(s, 'heading', 0, 0, 6),
       next: (s.getAttribute('next') || 'normal').slice(0, 64),
       family: (s.getAttribute('font') || '').slice(0, 128),
-      size: num(s, 'size', 11, 1, 400),
+      size: num(s, 'size', type === 'character' ? 0 : 11, type === 'character' ? 0 : 1, 400),
       bold: flag(s, 'bold'), italic: flag(s, 'italic'), underline: flag(s, 'underline'),
       color: color(s.getAttribute('color')) || '',
       align: ['left', 'center', 'right', 'justify'].includes(s.getAttribute('align')) ? s.getAttribute('align') : 'left',
       before: num(s, 'before', 0, 0, 500), after: num(s, 'after', 0, 0, 500),
       lineHeight: num(s, 'lineHeight', 100, 50, 500), indent: num(s, 'indent', 0, 0, 500),
       firstLine: num(s, 'firstLine', 0, -500, 500),
+      quick: has('quick') ? flag(s, 'quick') : base.quick,
+      right: num(s, 'rightIndent', base.right, 0, 500),
+      spacing: num(s, 'spacing', base.spacing, -50, 200),
+      smallCaps: has('smallCaps') ? flag(s, 'smallCaps') : base.smallCaps,
+      allCaps: has('allCaps') ? flag(s, 'allCaps') : base.allCaps,
+      border: has('border') ? (['bottom', 'top-bottom', 'box'].includes(s.getAttribute('border')) ? s.getAttribute('border') : '') : base.border,
+      borderColor: has('borderColor') ? color(s.getAttribute('borderColor')) || '' : base.borderColor,
+      shading: has('shading') ? color(s.getAttribute('shading')) || '' : base.shading,
+      contextual: has('contextual') ? flag(s, 'contextual') : base.contextual,
+      vertAlign: has('vertAlign') ? (['super', 'sub'].includes(s.getAttribute('vertAlign')) ? s.getAttribute('vertAlign') : '') : base.vertAlign,
     };
     set.set(style);
   }
@@ -222,7 +235,7 @@ function containerHtml(container, depth) {
             list.dataset.marker = `${node.getAttribute('listPrefix') || ''}|${node.getAttribute('listSuffix') ?? '.'}`;
           }
           if (listDef && !lists.length) {
-            list.dataset.list = listDef.slice(0, 20000);
+            list.dataset.list = listDef.slice(0, 2000000);
             if (node.getAttribute('listContinue') === '1') list.setAttribute('data-continue', '');
           }
           const parentLi = lists.length ? lists[lists.length - 1].element.lastElementChild : null;
@@ -266,7 +279,7 @@ function paragraph(node, depth) {
     if (value) block.style.setProperty(css, `${value}px`);
   }
   const style = node.getAttribute('style');
-  if (style && !isBuiltIn(style)) block.dataset.style = style.slice(0, 64);
+  if (style && !isElementStyle(style)) block.dataset.style = style.slice(0, 64);
   if (flag(node, 'pageBreakBefore')) block.style.breakBefore = 'page';
   if (flag(node, 'pageBreakAfter')) block.style.breakAfter = 'page';
   if (flag(node, 'bibliography')) block.dataset.bibliography = '1';
@@ -342,6 +355,8 @@ function run(node) {
   if (lang && /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(lang)) span.lang = lang;
   const comment = node.getAttribute('comment');
   if (comment && /^\d+$/.test(comment)) span.dataset.comment = comment;
+  const charStyle = node.getAttribute('charStyle');
+  if (charStyle) span.dataset.style = charStyle.slice(0, 64);
   const cite = node.getAttribute('cite');
   if (cite) span.dataset.cite = cite.slice(0, 2000);
   appendText(span, node.textContent);
@@ -535,10 +550,13 @@ export async function writeTxtp(doc, rootName, appVersion) {
     w.open('styles');
     for (const s of doc.styles.styles) {
       w.open('style', {
-        id: s.id, name: s.name || undefined, heading: s.headingLevel, next: s.next, font: s.family || undefined,
-        size: s.size, bold: s.bold ? 1 : 0, italic: s.italic ? 1 : 0, underline: s.underline ? 1 : 0,
+        id: s.id, name: s.name || undefined, type: s.type === 'character' ? 'character' : undefined, heading: s.headingLevel, next: s.next,
+        font: s.family || undefined, size: s.size, bold: s.bold ? 1 : 0, italic: s.italic ? 1 : 0, underline: s.underline ? 1 : 0,
         color: s.color || undefined, align: s.align, before: s.before, after: s.after, lineHeight: s.lineHeight,
-        indent: s.indent, firstLine: s.firstLine,
+        indent: s.indent, firstLine: s.firstLine, quick: s.quick ? 1 : 0, rightIndent: s.right || undefined,
+        spacing: s.spacing || undefined, smallCaps: s.smallCaps ? 1 : undefined, allCaps: s.allCaps ? 1 : undefined,
+        border: s.border || undefined, borderColor: s.borderColor || undefined, shading: s.shading || undefined,
+        contextual: s.contextual ? 1 : 0, vertAlign: s.vertAlign || undefined,
       }, true);
     }
     w.close('styles');
@@ -753,6 +771,7 @@ function mergeFormat(format, el) {
   if (tag === 'SUP') f.valign = 'super';
   if (tag === 'A' && el.getAttribute('href')) f.href = el.getAttribute('href');
   if (el.lang) f.lang = el.lang;
+  if (el.nodeName === 'SPAN' && el.dataset.style) f.charStyle = el.dataset.style;
   if (el.dataset?.comment) f.comment = el.dataset.comment;
   if (el.dataset?.cite) f.cite = el.dataset.cite;
   const s = el.style;
@@ -793,7 +812,7 @@ function runAttributes(f) {
   return {
     comment: f.comment, font: f.font, size: f.size, bold: f.bold ? 1 : 0, italic: f.italic ? 1 : 0,
     underline: f.underline ? 1 : 0, strike: f.strike ? 1 : 0, color: f.color, background: f.background,
-    href: f.href, cite: f.cite, lang: f.lang, smallCaps: f.smallCaps ? 1 : undefined, valign: f.valign,
+    href: f.href, cite: f.cite, lang: f.lang, charStyle: f.charStyle, smallCaps: f.smallCaps ? 1 : undefined, valign: f.valign,
     kerning: f.kerning, spacing: f.spacing, caps: f.caps, ulStyle: f.ulStyle, ulColor: f.ulColor,
     overline: f.overline ? 1 : undefined, outline: f.outline, stretch: f.stretch, wordSpacing: f.wordSpacing,
     baseline: f.baseline, features: f.features,

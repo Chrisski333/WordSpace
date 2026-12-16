@@ -164,13 +164,6 @@ export async function prompt(title, label, value, opts = {}) {
   return input.value;
 }
 
-// A colour choice with the system colour picker.
-export async function pickColor(title, value = '#000000') {
-  const input = el('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(value) ? value : '#000000' });
-  const result = await dialog(title, el('label', { class: 'field' }, el('span', null, t('Color:')), input), okCancel());
-  return result ? input.value : null;
-}
-
 // A short message at the bottom of the window.
 let toastTimer = 0;
 export function toast(text) {
@@ -232,6 +225,7 @@ function outside(event) {
 function escape(event) {
   if (event.key === 'Escape') {
     event.preventDefault();
+    event.stopPropagation();  // a menu inside a dialog closes alone
     closePopup();
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     const menu = document.querySelector('.popup-menu');

@@ -7,6 +7,8 @@
 import { dialog, el, okCancel } from './ui.js';
 import { LANGUAGES, t } from './i18n.js';
 import { PAPER_SIZES } from './pages.js';
+import { colorButton } from './colors.js';
+import { isBuiltIn, styleDeclarations } from './styles.js';
 import { cssToFeatures, dialogValues, featuresFromDialog, featuresToCss } from './typography.js';
 
 function field(label, input) {
@@ -30,6 +32,7 @@ function checkbox(label, checked) {
 }
 
 function readNumber(input, min, max, fallback) {
+  if (String(input.value).trim() === '') return fallback;
   const n = Number(input.value);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 }
@@ -117,53 +120,116 @@ export async function insertTableDialog() {
   return chosen || { rows: readNumber(rows, 1, 400, 3), columns: readNumber(columns, 1, 50, 3) };
 }
 
-// Creating or changing a paragraph style.
+// Creating or changing a style (as Word's "Modify Style"): properties, font, paragraph, border.
 export async function styleDialog(style, styles, isNew, fonts) {
-  const name = el('input', { type: 'text', value: style.name || styleLabel(style) });
-  name.disabled = !isNew && (style.id === 'normal' || /^heading[1-6]$/.test(style.id));
+  const builtIn = !isNew && isBuiltIn(style.id);
+  const name = el('input', { type: 'text', value: styleLabel(style) });
+  name.disabled = builtIn;
+  const type = select([['paragraph', t('Paragraph')], ['character', t('Character')]], style.type || 'paragraph');
+  type.disabled = !isNew;
+  const next = select(styles.paragraphStyles().map((s) => [s.id, styleLabel(s)]), style.next || 'normal');
+  const quick = checkbox(t('Add to the Styles gallery'), style.quick);
+  // font
   const family = fontSelect(fonts, style.family, t('Default font of the document'));
-  const size = numberInput(style.size, 1, 400, 0.5);
+  const size = numberInput(style.size || '', 0, 400, 0.5);
   const bold = checkbox(t('Bold'), style.bold);
   const italic = checkbox(t('Italic'), style.italic);
   const underline = checkbox(t('Underline'), style.underline);
-  const color = el('input', { type: 'color', value: style.color || '#000000' });
-  const useColor = checkbox(t('Font color'), !!style.color);
+  const smallCaps = checkbox(t('Small capitals'), style.smallCaps);
+  const allCaps = checkbox(t('All capitals'), style.allCaps);
+  const color = colorButton(style.color, { onChange: () => update() });
+  const spacing = numberInput(style.spacing, -50, 200, 0.05);
+  const position = select([['', t('Normal')], ['super', t('Superscript')], ['sub', t('Subscript')]], style.vertAlign || '');
+  // paragraph
   const align = select([['left', t('Left')], ['center', t('Centered')], ['right', t('Right')], ['justify', t('Justified')]], style.align);
   const before = numberInput(style.before, 0, 500, 1);
   const after = numberInput(style.after, 0, 500, 1);
   const lineHeight = select([['100', '1,0'], ['115', '1,15'], ['150', '1,5'], ['200', '2,0'], ['250', '2,5'], ['300', '3,0']],
     String(style.lineHeight));
   const indent = numberInput(style.indent, 0, 500, 1);
+  const right = numberInput(style.right, 0, 500, 1);
   const firstLine = numberInput(style.firstLine, -500, 500, 1);
+  const contextual = checkbox(t("Don't add space between paragraphs of the same style"), style.contextual);
   const level = select([['0', t('Body text')], ...[1, 2, 3, 4, 5, 6].map((n) => [String(n), t('Level %1', n)])], String(style.headingLevel));
   level.disabled = !isNew;
-  const next = select(styles.styles.map((s) => [s.id, styleLabel(s)]), style.next || 'normal');
-  const content = el('div', { class: 'form-grid' },
-    field(t('Name:'), name), field(t('Font:'), family), field(t('Size:') + ' (pt)', size),
-    el('div', { class: 'form-row' }, bold.node, italic.node, underline.node),
-    el('div', { class: 'form-row' }, useColor.node, color),
-    field(t('Alignment:'), align), field(t('Space before:') + ' (pt)', before), field(t('Space after:') + ' (pt)', after),
-    field(t('Line spacing:'), lineHeight), field(t('Left indent:') + ' (pt)', indent), field(t('First line:') + ' (pt)', firstLine),
-    field(t('Outline level:'), level), field(t('Style for the following paragraph:'), next));
-  if (!await dialog(isNew ? t('New style') : t('Modify style'), content, okCancel())) return null;
-  return {
+  const border = select([['', t('None')], ['bottom', t('Bottom border')], ['top-bottom', t('Top and bottom border')], ['box', t('Box')]], style.border || '');
+  const borderColor = colorButton(style.borderColor, { onChange: () => update() });
+  const shading = colorButton(style.shading, { empty: 'none', onChange: () => update() });
+  const preview = el('div', { class: 'style-preview' }, el('p', null, t('Previous paragraph')),
+    el('p', { class: 'style-preview-own' }, t('Sample text of the style. Sample text of the style. Sample text of the style.')),
+    el('p', null, t('Following paragraph')));
+
+  const result = () => ({
     ...style,
-    name: name.disabled ? style.name : (name.value.trim() || style.id).slice(0, 64),
+    name: builtIn ? style.name : (name.value.trim() || style.id).slice(0, 64),
+    type: type.value, quick: quick.input.checked,
     family: family.value,
-    size: readNumber(size, 1, 400, style.size),
+    size: type.value === 'character' ? readNumber(size, 0, 400, 0) : readNumber(size, 1, 400, style.size || 11),
     bold: bold.input.checked, italic: italic.input.checked, underline: underline.input.checked,
-    color: useColor.input.checked ? color.value : '',
+    smallCaps: smallCaps.input.checked, allCaps: allCaps.input.checked, color: color.value,
+    spacing: readNumber(spacing, -50, 200, 0), vertAlign: type.value === 'character' ? position.value : '',
     align: align.value,
     before: readNumber(before, 0, 500, 0), after: readNumber(after, 0, 500, 0),
-    lineHeight: Number(lineHeight.value), indent: readNumber(indent, 0, 500, 0), firstLine: readNumber(firstLine, -500, 500, 0),
-    headingLevel: Number(level.value), next: next.value,
-  };
+    lineHeight: Number(lineHeight.value), indent: readNumber(indent, 0, 500, 0), right: readNumber(right, 0, 500, 0),
+    firstLine: readNumber(firstLine, -500, 500, 0), contextual: contextual.input.checked,
+    headingLevel: type.value === 'character' ? 0 : Number(level.value), next: next.value,
+    border: border.value, borderColor: border.value ? borderColor.value : '', shading: shading.value,
+  });
+  const paragraphOnly = [];
+  const characterOnly = [];
+  const section = (title, ...children) => el('div', { class: 'style-section' }, el('div', { class: 'form-section' }, title), ...children);
+  const paragraphSection = section(t('Paragraph'),
+    el('div', { class: 'form-grid' },
+      field(t('Alignment:'), align), field(t('Line spacing:'), lineHeight),
+      field(t('Space before:') + ' (pt)', before), field(t('Space after:') + ' (pt)', after),
+      field(t('Left indent:') + ' (pt)', indent), field(t('Right indent:') + ' (pt)', right),
+      field(t('First line:') + ' (pt)', firstLine), field(t('Outline level:'), level)),
+    contextual.node);
+  const borderSection = section(t('Borders and shading'),
+    el('div', { class: 'form-grid' }, field(t('Border:'), border), field(t('Border color:'), borderColor.node), field(t('Shading:'), shading.node)));
+  paragraphOnly.push(paragraphSection, borderSection, field(t('Style for the following paragraph:'), next));
+  const positionField = field(t('Position:'), position);
+  characterOnly.push(positionField);
+  const content = el('div', { class: 'style-dialog' },
+    section(t('Properties'), el('div', { class: 'form-grid' },
+      field(t('Name:'), name), field(t('Style type:'), type), paragraphOnly[2], quick.node)),
+    section(t('Font'), el('div', { class: 'form-grid' },
+      field(t('Font:'), family), field(t('Size:') + ' (pt)', size),
+      el('div', { class: 'form-row' }, bold.node, italic.node, underline.node),
+      el('div', { class: 'form-row' }, smallCaps.node, allCaps.node),
+      field(t('Font color:'), color.node), field(t('Character spacing:') + ' (pt)', spacing), positionField)),
+    paragraphSection, borderSection,
+    el('div', { class: 'form-section' }, t('Preview')), preview);
+  function update() {
+    const r = result();
+    const character = r.type === 'character';
+    for (const node of paragraphOnly) node.hidden = character;
+    for (const node of characterOnly) node.hidden = !character;
+    const own = preview.querySelector('.style-preview-own');
+    own.setAttribute('style', styleDeclarations({ ...r, size: Math.min(r.size || 11, 28) }));
+    if (character) own.style.margin = '6px 0';
+  }
+  content.addEventListener('input', update);
+  content.addEventListener('change', update);
+  update();
+  if (!await dialog(isNew ? t('Create New Style from Formatting') : t('Modify Style'), content, okCancel(), { wide: true })) return null;
+  return result();
 }
 
+// The names of the built-in styles as Word shows them.
+const STYLE_NAMES = () => ({
+  normal: t('Normal'), noSpacing: t('No Spacing'), title: t('Title'), subtitle: t('Subtitle'), subtleEmphasis: t('Subtle Emphasis'),
+  emphasis: t('Emphasis'), intenseEmphasis: t('Intense Emphasis'), strong: t('Strong'), quote: t('Quote'), intenseQuote: t('Intense Quote'),
+  subtleReference: t('Subtle Reference'), intenseReference: t('Intense Reference'), bookTitle: t('Book Title'),
+  listParagraph: t('List Paragraph'), caption: t('Caption'), footnoteText: t('Footnote Text'), endnoteText: t('Endnote Text'),
+  header: t('Header'), footer: t('Footer'), footnoteReference: t('Footnote Reference'), endnoteReference: t('Endnote Reference'),
+  hyperlink: t('Hyperlink'),
+});
+
 export function styleLabel(style) {
-  if (style.id === 'normal') return t('Normal');
   const m = /^heading([1-6])$/.exec(style.id);
   if (m) return t('Heading %1', m[1]);
+  if (isBuiltIn(style.id)) return STYLE_NAMES()[style.id] || style.id;
   return style.name || style.id;
 }
 
@@ -182,8 +248,8 @@ export async function fontDialog(current, fonts) {
   const italic = checkbox(t('Italic'), current.italic);
   const underlineStyle = select([['none', t('None')], ['solid', t('Single')], ['double', 'Double'], ['dotted', t('Dotted')],
     ['dashed', t('Dashed')], ['wavy', t('Wave')]], current.underline || 'none');
-  const underlineColor = el('input', { type: 'color', value: current.underlineColor || '#000000' });
-  const color = el('input', { type: 'color', value: current.color || '#000000' });
+  const underlineColor = colorButton(current.underlineColor === current.color ? '' : current.underlineColor, { onChange: () => update() });
+  const color = colorButton(current.color, { onChange: () => update() });
   const strike = checkbox(t('Strikethrough'), current.strike);
   const overline = checkbox(t('Overline'), current.overline);
   const caps = select([['none', t('As typed')], ['small-caps', t('Small capitals')], ['uppercase', t('All capitals')],
@@ -223,8 +289,8 @@ export async function fontDialog(current, fonts) {
     if (overline.input.checked) lines.push('overline');
     s.textDecorationLine = lines.join(' ') || 'none';
     s.textDecorationStyle = underlineStyle.value === 'none' ? '' : underlineStyle.value;
-    s.textDecorationColor = underlineColor.value;
-    s.color = color.value;
+    s.textDecorationColor = underlineColor.value || 'currentcolor';
+    s.color = color.value || '';
     s.fontVariant = caps.value === 'small-caps' ? 'small-caps' : 'normal';
     s.textTransform = ['uppercase', 'lowercase', 'capitalize'].includes(caps.value) ? caps.value : 'none';
     s.letterSpacing = `${(Number(spacing.value) || 0) / 100}em`;
@@ -236,8 +302,8 @@ export async function fontDialog(current, fonts) {
     el('div', { class: 'form-grid' },
       field(t('Font:'), family), field(t('Size:') + ' (pt)', size),
       el('div', { class: 'form-row' }, bold.node, italic.node),
-      field(t('Color:'), color),
-      field(t('Underline:'), underlineStyle), field(t('Underline color:'), underlineColor),
+      field(t('Font color:'), color.node),
+      field(t('Underline:'), underlineStyle), field(t('Underline color:'), underlineColor.node),
       el('div', { class: 'form-row' }, strike.node, overline.node, kerning.node),
       field(t('Capitalization:'), caps), field(t('Position:'), position),
       field(t('Spacing:') + ' (%)', spacing), field(t('Scale:') + ' (%)', scale)),
@@ -293,18 +359,18 @@ export async function shapeDialog() {
   const width = numberInput(4, 0.2, 40, 0.1);
   const height = numberInput(3, 0.2, 40, 0.1);
   const fill = checkbox(t('Fill the shape'), true);
-  const fillColor = el('input', { type: 'color', value: '#4472c4' });
-  const outline = el('input', { type: 'color', value: '#2f528f' });
+  const fillColor = colorButton('#4472c4', { empty: 'none' });
+  const outline = colorButton('#2f528f', { empty: 'none' });
   const outlineWidth = numberInput(1.5, 0, 20, 0.5);
   const content = el('div', { class: 'form-grid' }, field(t('Shape:'), kind),
     field(t('Width:') + ' (cm)', width), field(t('Height:') + ' (cm)', height),
-    el('div', { class: 'form-row' }, fill.node, fillColor),
-    field(t('Outline color:'), outline), field(t('Outline width:') + ' (pt)', outlineWidth));
+    el('div', { class: 'form-row' }, fill.node, fillColor.node),
+    field(t('Outline color:'), outline.node), field(t('Outline width:') + ' (pt)', outlineWidth));
   if (!await dialog(t('Insert shape'), content, okCancel())) return null;
   const cm = 96 / 2.54;
   return {
     kind: kind.value, width: readNumber(width, 0.2, 40, 4) * cm, height: readNumber(height, 0.2, 40, 3) * cm,
-    fill: fill.input.checked, fillColor: fillColor.value, outline: outline.value,
+    fill: fill.input.checked && !!fillColor.value, fillColor: fillColor.value || '#ffffff', outline: outline.value || 'none',
     outlineWidth: readNumber(outlineWidth, 0, 20, 1.5) * 96 / 72,
   };
 }

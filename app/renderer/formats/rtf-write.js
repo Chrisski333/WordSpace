@@ -10,6 +10,7 @@
 import { sectionGroups } from '../columns.js';
 import { imageToPngBase64, tableGrid, cssColorToHex } from './txtp.js';
 import { mergeFormat, points } from './docx-write.js';
+import { WORD_STYLE_NAMES, isBuiltIn } from '../styles.js';
 import { pageSizeMm } from '../pages.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { definitionOf } from '../lists.js';
@@ -18,7 +19,10 @@ import { defaultNoteFormats, kindOf } from '../notes.js';
 const MAX_DEPTH = 20;
 const PX_TWIPS = 15;
 const MM_TWIPS = 1440 / 25.4;
-const NFC = { decimal: 0, 'decimal-leading-zero': 22, 'upper-roman': 1, 'lower-roman': 2, 'upper-alpha': 3, 'upper-latin': 3, 'lower-alpha': 4, 'lower-latin': 4 };
+// \levelnfc of the list formats (001 and 0001 have no code of their own: written as 01)
+const NFC = { decimal: 0, 'decimal-leading-zero': 22, 'decimal-zero3': 22, 'decimal-zero4': 22, 'upper-roman': 1, 'lower-roman': 2,
+  'upper-alpha': 3, 'upper-latin': 3, 'lower-alpha': 4, 'lower-latin': 4, ordinal: 5, 'cardinal-text': 6, 'ordinal-text': 7,
+  chicago: 9, 'decimal-enclosed-circle': 18 };
 const PAGE_FORMATS = { arabic: '\\pgndec', roman: '\\pgnucrm', lowerRoman: '\\pgnlcrm', lower: '\\pgnlcltr', upper: '\\pgnucltr' };
 const NOTE_FORMATS = { arabic: 'ar', roman: 'ruc', lower: 'alc', upper: 'auc', symbols: 'chi' };
 
@@ -201,16 +205,33 @@ class RtfWriter {
     p += `\\sl${Math.round((style.lineHeight || 100) * 2.4)}\\slmult1`;
     if (style.indent) p += `\\li${Math.round(style.indent * 20)}`;
     if (style.firstLine) p += `\\fi${Math.round(style.firstLine * 20)}`;
+    if (style.right) p += `\\ri${Math.round(style.right * 20)}`;
+    if (style.contextual) p += '\\contextualspace';
+    if (style.border) {
+      const color = `\\brdrcf${this.color(style.borderColor || '#000000')}`;
+      const sides = { bottom: ['b'], 'top-bottom': ['t', 'b'], box: ['t', 'l', 'b', 'r'] }[style.border] || [];
+      for (const side of sides) p += `\\brdr${side}\\brdrs\\brdrw10\\brsp${side === 't' || side === 'b' ? 200 : 80}${color}`;
+    }
+    if (style.shading) p += `\\cbpat${this.color(style.shading)}`;
     p += this.styleChar(style);
     return p;
   }
 
+  // The character formatting of a style; character styles only write what they change.
   styleChar(style) {
-    let c = `\\f${this.font(style.family || this.doc.styles.get('normal').family || 'Calibri')}\\fs${Math.round((style.size || 11) * 2)}`;
+    const character = style.type === 'character';
+    let c = '';
+    if (!character || style.family) c += `\\f${this.font(style.family || this.doc.styles.get('normal').family || 'Calibri')}`;
+    if (!character || style.size) c += `\\fs${Math.round((style.size || 11) * 2)}`;
     if (style.bold) c += '\\b';
     if (style.italic) c += '\\i';
     if (style.underline) c += '\\ul';
     if (style.color) c += `\\cf${this.color(style.color)}`;
+    if (style.allCaps) c += '\\caps';
+    if (style.smallCaps) c += '\\scaps';
+    if (style.spacing) c += `\\expndtw${Math.round(style.spacing * 20)}`;
+    if (style.vertAlign) c += style.vertAlign === 'sub' ? '\\sub' : '\\super';
+    if (character && style.shading) c += `\\chcbpat${this.color(style.shading)}`;
     return c;
   }
 
@@ -259,7 +280,12 @@ class RtfWriter {
         this.commentStarted.add(commentId);
         out += `{\\*\\atrfstart ${commentId}}`;
       }
-      out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      const charStyle = tag === 'SPAN' && child.dataset.style ? this.doc.styles.get(child.dataset.style) : null;
+      if (charStyle?.type === 'character') {
+        out += `{\\cs${this.styleIndex.get(charStyle.id)}${this.styleChar(charStyle)} ${await this.inline(child, mergeFormat(format, child), context, depth + 1)}}`;
+      } else {
+        out += await this.inline(child, mergeFormat(format, child), context, depth + 1);
+      }
       if (comment && this.commentLast.get(commentId) === child) out += this.annotations(commentId);
     }
     return out;
@@ -334,11 +360,13 @@ class RtfWriter {
     levels.forEach((l, level) => {
       const start = level === 0 && list.hasAttribute('start') && !list.hasAttribute('data-continue') ? list.start : l.start;
       const common = `\\leveljc${{ left: 0, center: 1, right: 2 }[l.align]}\\levelfollow${{ tab: 0, space: 1, nothing: 2 }[l.follow]}` +
-        `\\levelstartat${Math.max(0, start)}${l.legal ? '\\levellegal1' : ''}`;
+        `\\levelstartat${Math.max(0, start)}${l.legal ? '\\levellegal1' : ''}${level > 0 && l.restart === 0 ? '\\levelnorestart1' : ''}`;
       const font = l.font ? `\\f${this.font(l.font)}` : '';
-      const fmt = `${font}${l.bold ? '\\b' : ''}\\fi${Math.round((l.pos - l.indent) * 20)}\\li${Math.round(l.indent * 20)}`;
+      const fmt = `${font}${l.bold ? '\\b' : ''}${l.italic ? '\\i' : ''}\\fi${Math.round((l.pos - l.indent) * 20)}\\li${Math.round(l.indent * 20)}`;
       if (l.format === 'bullet') {
-        xml += `{\\listlevel\\levelnfc23\\levelnfcn23${common}{\\leveltext \\'01${rtfText(l.text || '•')};}{\\levelnumbers ;}${fmt}}`;
+        const picture = l.picture ? this.listPicture(l.picture) : -1;
+        xml += `{\\listlevel\\levelnfc23\\levelnfcn23${common}${picture >= 0 ? `\\levelpicture${picture}` : ''}` +
+          `{\\leveltext \\'01${rtfText(l.text || '•')};}{\\levelnumbers ;}${fmt}}`;
         return;
       }
       // \leveltext: the length, then the text with \'0N for the number of level N;
@@ -473,6 +501,25 @@ class RtfWriter {
 
   // ---- pictures and notes -------------------------------------------------
 
+  // A picture bullet in \\listpicture (PNG or JPEG). Returns its index, or -1.
+  listPicture(dataUrl) {
+    const m = /^data:image\/(png|jpeg);base64,(.*)$/.exec(dataUrl);
+    if (!m) return -1;
+    this.listPictures = this.listPictures || [];
+    this.listPictureUrls = this.listPictureUrls || [];
+    const known = this.listPictureUrls.indexOf(dataUrl);
+    if (known >= 0) return known;
+    const bytes = atob(m[2]);
+    let hex = '';
+    for (let i = 0; i < bytes.length; i++) {
+      hex += bytes.charCodeAt(i).toString(16).padStart(2, '0');
+      if (i % 64 === 63) hex += '\n';
+    }
+    this.listPictures.push(`{\\*\\shppict{\\pict\\${m[1] === 'png' ? 'pngblip' : 'jpegblip'}\\picwgoal180\\pichgoal180\n${hex}}}`);
+    this.listPictureUrls.push(dataUrl);
+    return this.listPictures.length - 1;
+  }
+
   async picture(img) {
     const data = await imageToPngBase64(img.getAttribute('src'));
     if (!data) return '';
@@ -516,10 +563,15 @@ class RtfWriter {
     });
     for (const style of this.doc.styles.styles) {
       const index = this.styleIndex.get(style.id);
-      const name = style.id === 'normal' ? 'Normal' : /^heading\d$/.test(style.id) ? `heading ${style.headingLevel}` : (style.name || style.id);
+      const name = isBuiltIn(style.id) ? WORD_STYLE_NAMES[style.id] : (style.name || style.id);
+      const quick = style.quick ? '\\sqformat' : '';
+      if (style.type === 'character') {
+        out += `{\\*\\cs${index}\\additive${this.styleChar(style)}${quick} ${rtfText(name)};}`;
+        continue;
+      }
       const next = this.styleIndex.get(style.next) ?? 0;
       out += `{\\s${index}${this.styleProps(style)}${style.headingLevel ? `\\outlinelevel${style.headingLevel - 1}` : ''}` +
-        `${index ? '\\sbasedon0' : ''}\\snext${next}${style.headingLevel ? '\\sqformat' : ''} ${rtfText(name)};}`;
+        `${index ? '\\sbasedon0' : ''}\\snext${next}${quick} ${rtfText(name)};}`;
     }
     return `${out}}`;
   }
@@ -567,7 +619,8 @@ class RtfWriter {
     // the tables last: fonts and colours are collected while writing
     const fonts = `{\\fonttbl${this.fonts.map((f, i) => `{\\f${i}\\fnil\\fcharset0 ${rtfText(f)};}`).join('')}}`;
     const colors = `{\\colortbl ;${this.colors.map((c) => `\\red${parseInt(c.slice(1, 3), 16)}\\green${parseInt(c.slice(3, 5), 16)}\\blue${parseInt(c.slice(5, 7), 16)};`).join('')}}`;
-    const lists = this.lists.length ? `{\\*\\listtable${this.lists.join('')}}{\\*\\listoverridetable${this.lists.map((_, i) => `{\\listoverride\\listid${i + 1}\\listoverridecount0\\ls${i + 1}}`).join('')}}` : '';
+    const pictures = this.listPictures?.length ? `{\\*\\listpicture${this.listPictures.join('')}}` : '';
+    const lists = this.lists.length ? `{\\*\\listtable${pictures}${this.lists.join('')}}{\\*\\listoverridetable${this.lists.map((_, i) => `{\\listoverride\\listid${i + 1}\\listoverridecount0\\ls${i + 1}}`).join('')}}` : '';
     const info = `{\\info${doc.title ? `{\\title ${rtfText(doc.title)}}` : ''}{\\*\\generator WordSpace;}}`;
     const cols = (def) => (def && def.count > 1
       ? `\\cols${def.count}\\colsx${Math.round(def.gap * MM_TWIPS)}${def.separator ? '\\linebetcol' : ''}` : '');

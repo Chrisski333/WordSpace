@@ -13,7 +13,7 @@
 import { columnsFromOdt, columnsToString } from '../columns.js';
 import { ZipReader } from './zip.js';
 import { defaultHeaderFooter, defaultPage, PAPER_SIZES } from '../pages.js';
-import { StyleSet, builtInStyles, SINGLE_LINE } from '../styles.js';
+import { StyleSet, builtInStyles, blankStyle, builtInIdOf, isBuiltIn, SINGLE_LINE } from '../styles.js';
 import { sanitizeFragment } from '../sanitize.js';
 import { MAX_LEVELS, cleanLevel, defaultLevel, definitionToString } from '../lists.js';
 import { createMark, defaultNoteFormats } from '../notes.js';
@@ -27,7 +27,11 @@ const MAX_REPEAT = 1000;
 const PX_PT = 0.75;
 
 const PICTURE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml' };
-const NUM_FORMATS = { 1: 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman' };
+const NUM_FORMATS = {
+  1: 'decimal', a: 'lower-alpha', A: 'upper-alpha', i: 'lower-roman', I: 'upper-roman', '01, 02, 03, ...': 'decimal-leading-zero',
+  '001, 002, 003, ...': 'decimal-zero3', '0001, 0002, 0003, ...': 'decimal-zero4', '1st': 'ordinal', One: 'cardinal-text',
+  First: 'ordinal-text', '①, ②, ③, ...': 'decimal-enclosed-circle', '*, †, ‡, §, **, ††, ...': 'chicago',
+};
 const NOTE_FORMATS = { 1: 'arabic', I: 'roman', i: 'roman', a: 'lower', A: 'upper' };
 const PAGE_FORMATS = { 1: 'arabic', I: 'roman', i: 'lowerRoman', a: 'lower', A: 'upper' };
 const PLAIN_STYLES = new Set(['standard', 'text body', 'text_20_body', 'textbody', 'body text', 'default paragraph style',
@@ -166,6 +170,19 @@ function paraProps(pp) {
   if (attr(pp, 'break-after') === 'page') p.pageBreakAfter = true;
   const bg = attr(pp, 'background-color');
   if (bg && bg !== 'transparent') p.background = color(bg);
+  const contextual = attr(pp, 'contextual-spacing');
+  if (contextual) p.contextual = contextual === 'true';
+  const border = (side) => {
+    const v = attr(pp, `border-${side}`) || attr(pp, 'border');
+    return v && v !== 'none' && !/^0+(\.0+)?[a-z]*(\s|$)/.test(v.trim()) ? v : null;
+  };
+  const sides = ['top', 'bottom', 'left', 'right'].map(border);
+  if (sides.some(Boolean)) {
+    const [top, bottom, left, right] = sides;
+    p.border = top && bottom && left && right ? 'box' : top && bottom ? 'top-bottom' : bottom ? 'bottom' : '';
+    const c = /#[0-9a-f]{6}/i.exec(bottom || top || left || right);
+    if (c) p.borderColor = c[0].toLowerCase();
+  }
   return p;
 }
 
@@ -308,6 +325,7 @@ class OdtReader {
             align: { end: 'right', right: 'right', center: 'center' }[attr(props, 'text-align')] || 'left',
             font: attr(tp, 'font-family')?.replace(/["']/g, '') || attr(tp, 'font-name') || '',
             bold: attr(tp, 'font-weight') === 'bold', color: /^#[0-9a-f]{6}$/i.test(attr(tp, 'color') || '') ? attr(tp, 'color') : '',
+            italic: attr(tp, 'font-style') === 'italic',
           };
           if (l.localName === 'list-level-style-number') {
             const format = attr(l, 'num-format') || '';
@@ -315,9 +333,13 @@ class OdtReader {
               ordered: format !== '', format: NUM_FORMATS[format] || 'decimal', start: parseInt(attr(l, 'start-value') || '1', 10) || 1,
               display: parseInt(attr(l, 'display-levels') || '1', 10) || 1,
               prefix: attr(l, 'num-prefix') || '', suffix: attr(l, 'num-suffix') ?? '', none: format === '', ...extra,
+              restart: l.getAttributeNS('urn:padoffice:wordspace:1.0', 'restart'),
             });
           } else if (l.localName === 'list-level-style-bullet') {
             levels.set(level, { ordered: false, bullet: attr(l, 'bullet-char') || '•', ...extra });
+          } else if (l.localName === 'list-level-style-image') {
+            // a picture bullet: resolved to a data: URL in listPictures()
+            levels.set(level, { ordered: false, bullet: '•', image: l, ...extra });
           } else {
             levels.set(level, { ordered: false, bullet: '•', ...extra });
           }
@@ -373,26 +395,63 @@ class OdtReader {
         this.setStyle(`heading${level}`, s.name);
       }
     }
+    // the built-in styles of LibreOffice and Word (Title, Quotations, Footnote, Strong Emphasis, ...)
+    const taken = new Set();
+    for (const s of this.styles.values()) {
+      if (s.auto || (s.family !== 'paragraph' && s.family !== 'text') || this.styleMap.has(`${s.family}:${s.name}`) || this.styleMap.has(s.name)) continue;
+      const ours = builtInIdOf(s.display) || builtInIdOf(s.name);
+      if (!ours || ours === 'normal' || /^heading/.test(ours) || taken.has(ours)) continue;
+      if ((builtInStyles().find((b) => b.id === ours).type === 'character') !== (s.family === 'text')) continue;
+      taken.add(ours);
+      this.setStyle(ours, s.name, s.family);
+    }
   }
 
-  setStyle(ourId, name) {
-    const r = this.resolve('paragraph', name);
+  // The WordSpace character style of a named text style (null: none or one shown by its element).
+  characterStyle(name) {
+    const s = name && this.styles.get(`text:${name}`);
+    if (!s) return null;
+    if (!this.styleMap.has(`text:${name}`)) {
+      if (this.styleSet.styles.length >= 200) return null;
+      this.setStyle(/^WS_[A-Za-z0-9_-]+$/.test(name) && !this.styleSet.get(name.slice(3)) ? name.slice(3, 43) : `o-${name.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'style'}`, name, 'text');
+    }
+    const id = this.styleMap.get(`text:${name}`).id;
+    return ['hyperlink', 'footnoteReference', 'endnoteReference'].includes(id) ? null : id;
+  }
+
+  setStyle(ourId, name, family = 'paragraph') {
+    const r = this.resolve(family, name);
     const tp = r.text;
     const p = r.para;
-    const base = builtInStyles().find((b) => b.id === ourId) || builtInStyles()[0];
-    const s = this.style('paragraph', name);
-    const size = tp.size || (tp.sizePercent ? 11 * tp.sizePercent / 100 : 11);
+    const s = this.style(family, name);
+    const base = builtInStyles().find((b) => b.id === ourId) || blankStyle();
+    const display = isBuiltIn(ourId) ? '' : (s?.display || ourId).slice(0, 64);
+    const size = tp.size || (tp.sizePercent ? 11 * tp.sizePercent / 100 : family === 'text' ? 0 : 11);
+    if (family === 'text') {
+      this.styleSet.set(blankStyle({
+        id: ourId, name: display, type: 'character', quick: base.quick, size: round(size, 1), after: 0, lineHeight: 100,
+        family: tp.font || '', bold: !!tp.bold, italic: !!tp.italic, underline: !!tp.underline, color: tp.color || '',
+        spacing: round(tp.spacing || 0, 2), smallCaps: !!tp.smallCaps, allCaps: !!tp.caps,
+        shading: tp.background && tp.background !== 'transparent' ? tp.background : '',
+        vertAlign: tp.vertAlign === 'super' || tp.vertAlign === 'sub' ? tp.vertAlign : '',
+      }));
+      this.styleMap.set(`text:${name}`, { tag: 'SPAN', id: ourId, name });
+      return;
+    }
     const style = {
       ...base,
       id: ourId,
-      name: base.id === ourId ? '' : (s?.display || ourId).slice(0, 64),
+      name: display,
+      type: 'paragraph',
       headingLevel: /^heading\d$/.test(ourId) ? Number(ourId.slice(7)) : 0,
       family: tp.font || '', size: round(size, 1),
       bold: !!tp.bold, italic: !!tp.italic, underline: !!tp.underline,
       color: tp.color || '', align: p.align || 'left',
       before: round(p.before ?? 0, 1), after: round(p.after ?? 0, 1),
       lineHeight: p.lineHeight ? Math.round(p.lineHeight) : p.lineExact ? Math.round(p.lineExact / (size * SINGLE_LINE) * 100) : 100,
-      indent: round(p.indent || 0, 1), firstLine: round(p.firstLine || 0, 1),
+      indent: round(p.indent || 0, 1), firstLine: round(p.firstLine || 0, 1), right: round(p.indentRight || 0, 1),
+      spacing: round(tp.spacing || 0, 2), smallCaps: !!tp.smallCaps, allCaps: !!tp.caps,
+      border: p.border || '', borderColor: p.border ? p.borderColor || '' : '', shading: p.background || '', contextual: !!p.contextual,
     };
     this.styleSet.set(style);
     this.styleMap.set(name, { tag: style.headingLevel ? `H${style.headingLevel}` : 'P', id: ourId, name });
@@ -410,14 +469,19 @@ class OdtReader {
       return { tag: `H${level}`, id: `heading${level}`, name };
     }
     if (!name) return { tag: 'P', id: 'normal', name: null };
-    if (this.styleMap.has(name)) return this.styleMap.get(name);
+    if (this.styleMap.has(name)) {
+      const mapped = this.styleMap.get(name);
+      // the styles of notes, headers and footers apply there by themselves
+      return ['footnoteText', 'endnoteText', 'header', 'footer'].includes(mapped.id) ? { tag: 'P', id: 'normal', name } : mapped;
+    }
     const lower = (named?.display || name).toLowerCase();
     if (PLAIN_STYLES.has(lower) || PLAIN_STYLES.has(name.toLowerCase())) {
       const plain = { tag: 'P', id: 'normal', name };
       this.styleMap.set(name, plain);
       return plain;
     }
-    const ourId = `o-${name.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'style'}`;
+    // WordSpace's own styles keep their id ("WS_custom1")
+    const ourId = /^WS_[A-Za-z0-9_-]+$/.test(name) && !this.styleSet.get(name.slice(3)) ? name.slice(3, 43) : `o-${name.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'style'}`;
     if (this.styleSet.styles.length < 200) {
       this.setStyle(ourId, name);
       return this.styleMap.get(name);
@@ -485,7 +549,7 @@ class OdtReader {
     const st = this.paragraphStyle(styleName, isHeading && !inList ? outline : 0);
     if (this.firstMaster === undefined && !context.inNote) this.firstMaster = this.style('paragraph', styleName)?.masterPage || null;
     const element = el(inList ? 'p' : st.tag);
-    if (st.id !== 'normal' && !/^heading\d$/.test(st.id)) element.dataset.style = st.id;
+    if (st.id !== 'normal' && !/^heading\d$/.test(st.id) && !(inList && st.id === 'listParagraph')) element.dataset.style = st.id;
     // direct formatting: the properties of the automatic style (and of named styles between it and the paragraph's style)
     const auto = this.style('paragraph', styleName);
     const direct = auto && auto.auto ? auto.para : {};
@@ -563,9 +627,16 @@ class OdtReader {
           break;
         case 'span': {
           const style = this.style('text', attr(node, 'style-name'));
-          const props = style ? this.resolve('text', style.name).text : {};
+          // a named text style (directly or as the parent of the automatic style) is a character style
+          const namedText = style && !style.auto ? style.name : style?.parent || null;
+          const charStyle = this.characterStyle(namedText);
+          const props = !style ? {} : charStyle ? (style.auto ? style.text : {}) : this.resolve('text', style.name).text;
           if (props.hidden) break;
-          const span = spanFor(props, {});
+          let span = spanFor(props, {});
+          if (charStyle) {
+            span ||= el('span');
+            span.dataset.style = charStyle;
+          }
           if (span) {
             out.append(span);
             await this.inline(node, span, para, depth + 1, context);
@@ -690,13 +761,40 @@ class OdtReader {
       if (!info) return d;
       const indent = info.margin ?? d.indent;
       const pos = info.textIndent !== null && info.textIndent !== undefined ? indent + info.textIndent : d.pos;
-      const common = { start: info.start ?? 1, pos, indent, follow: info.follow, align: info.align, font: info.font, bold: info.bold, color: info.color };
-      if (!info.ordered && !info.none) return cleanLevel({ ...d, ...common, format: 'bullet', text: info.bullet }, level);
+      const common = { start: info.start ?? 1, pos, indent, follow: info.follow, align: info.align, font: info.font, bold: info.bold,
+        italic: info.italic, color: info.color };
+      if (!info.ordered && !info.none) return cleanLevel({ ...d, ...common, format: 'bullet', text: info.bullet, picture: info.picture || '' }, level);
       if (info.none) return cleanLevel({ ...d, ...common, format: 'none', text: `${info.prefix}${info.suffix}` }, level);
       const shown = Math.max(1, Math.min(level + 1, info.display || 1));
       const numbers = Array.from({ length: shown }, (_, i) => `%${level + 2 - shown + i}`).join('.');
-      return cleanLevel({ ...d, ...common, format: info.format, text: `${info.prefix}${numbers}${info.suffix}`, legal: false }, level);
+      const restart = info.restart !== null && info.restart !== undefined && info.restart !== '' ? Number(info.restart) : level;
+      return cleanLevel({ ...d, ...common, format: info.format, text: `${info.prefix}${numbers}${info.suffix}`, legal: false, restart }, level);
     }));
+  }
+
+  // The pictures of the picture bullets of a list style (once).
+  async listPictures(levels) {
+    for (const info of levels.values()) {
+      if (!info.image || info.picture !== undefined) continue;
+      info.picture = '';
+      const href = attr(info.image, 'href');
+      let bytes = null;
+      try {
+        if (href && !/^[a-z]+:/i.test(href)) {
+          const name = this.zip.find(href.replace(/^\.\//, ''));
+          if (name !== null && this.zip.entries.get(name).size <= 140000) bytes = await this.zip.read(name);
+        } else {
+          const data = child(info.image, 'binary-data');
+          const text = data ? data.textContent.replace(/\s+/g, '') : '';
+          if (text && text.length <= 190000) bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+        }
+      } catch {
+        bytes = null;
+      }
+      if (!bytes) continue;
+      const type = bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0xff ? 'image/jpeg' : bytes[0] === 0x47 ? 'image/gif' : null;
+      if (type) info.picture = `data:${type};base64,${base64(bytes)}`;
+    }
   }
 
   async list(node, out, depth, context, level, inherited) {
@@ -705,6 +803,7 @@ class OdtReader {
     const info = this.listStyles.get(styleName)?.get(level) || { ordered: false, bullet: '•' };
     const list = el(info.ordered ? 'ol' : 'ul');
     if (level === 0 && this.listStyles.has(styleName)) {
+      await this.listPictures(this.listStyles.get(styleName));
       list.dataset.list = this.listDefinition(this.listStyles.get(styleName));
       if (attr(node, 'continue-numbering') === 'true' || attr(node, 'continue-list')) list.setAttribute('data-continue', '');
     }
