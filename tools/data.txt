@@ -706,3 +706,19 @@ Media|Medien|Médias|Media|Media|Multimédia|Multimedia
 Play|Abspielen|Lire|Riproduci|Afspelen|Reproduzir|Reproducir
 The file is too large.|Die Datei ist zu groß.|Le fichier est trop volumineux.|Il file è troppo grande.|Het bestand is te groot.|O ficheiro é demasiado grande.|El archivo es demasiado grande.
 This section|Diesen Abschnitt|Cette section|Questa sezione|Deze sectie|Esta secção|Esta sección
+Yellow|Gelb|Jaune|Giallo|Geel|Amarelo|Amarillo
+Bright green|Hellgrün|Vert vif|Verde brillante|Felgroen|Verde brilhante|Verde brillante
+Turquoise|Türkis|Turquoise|Turchese|Turkoois|Turquesa|Turquesa
+Pink|Pink|Rose|Rosa|Roze|Rosa|Rosa
+Blue|Blau|Bleu|Blu|Blauw|Azul|Azul
+Red|Rot|Rouge|Rosso|Rood|Vermelho|Rojo
+Dark blue|Dunkelblau|Bleu foncé|Blu scuro|Donkerblauw|Azul escuro|Azul oscuro
+Teal|Blaugrün|Bleu-vert|Verde acqua|Groenblauw|Azul-petróleo|Verde azulado
+Green|Grün|Vert|Verde|Groen|Verde|Verde
+Violet|Violett|Violet|Viola|Violet|Violeta|Violeta
+Dark red|Dunkelrot|Rouge foncé|Rosso scuro|Donkerrood|Vermelho escuro|Rojo oscuro
+Dark yellow|Dunkelgelb|Jaune foncé|Giallo scuro|Donkergeel|Amarelo escuro|Amarillo oscuro
+Gray 50%|Grau 50 %|Gris 50 %|Grigio 50%|Grijs 50%|Cinzento 50%|Gris 50 %
+Gray 25%|Grau 25 %|Gris 25 %|Grigio 25%|Grijs 25%|Cinzento 25%|Gris 25 %
+Black|Schwarz|Noir|Nero|Zwart|Preto|Negro
+No color|Keine Farbe|Aucune couleur|Nessun colore|Geen kleur|Sem cor|Sin color

@@ -1,10 +1,10 @@
-# WordSpace 0.3.0
+# WordSpace 0.3.1
 
 Textverarbeitung aus der Office-Suite **PAD Office**, geschrieben mit Electron, HTML und JavaScript.
 WordSpace ist der Nachfolger von TextPAD (C++/Qt) und übernimmt dessen Oberfläche und Funktionen
 schrittweise. Lizenz: GNU General Public License v3 oder neuer.
 
-> **Status:** Version 0.3.0 (frühe Entwicklungsversion, erste Etappe der Umstellung auf Electron).
+> **Status:** Version 0.3.1 (frühe Entwicklungsversion, erste Etappe der Umstellung auf Electron).
 > Die Grundfunktionen sind vorhanden; was aus TextPAD noch fehlt, steht unter „Noch offen“.
 
 ## Starten und bauen
@@ -31,7 +31,7 @@ signiert: Unter Windows erscheint beim ersten Start die SmartScreen-Warnung („
 
 Tests: `npm test` (prüft u. a., dass alle Texte der Oberfläche übersetzt sind).
 
-## Funktionen (Stand 0.3.0)
+## Funktionen (Stand 0.3.1)
 
 | Bereich | Stand |
 |---|---|

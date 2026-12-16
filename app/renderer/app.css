@@ -336,6 +336,7 @@ table.stats td:last-child { text-align: right; font-variant-numeric: tabular-num
 .popup-item.checked { background: var(--pressed); }
 .popup-item:disabled { opacity: .45; }
 .popup-icon-space { width: 16px; flex: none; }
+.popup-swatch { width: 16px; height: 16px; flex: none; border: 1px solid var(--border, #8888); border-radius: 2px; box-sizing: border-box; }
 /* Grammar issues (grammar.js), like the blue marks of word processors. */
 ::highlight(ws-grammar) { text-decoration: underline wavy #2f6fd6; text-decoration-skip-ink: none; text-underline-offset: 2px; }
 .popup-note { max-width: 320px; padding: 6px 10px; color: var(--text); font-size: 12px; white-space: normal; }

@@ -72,6 +72,7 @@ export function dialog(title, content, buttons = [{ label: t('OK'), value: true,
   return new Promise((resolve) => {
     const layer = document.getElementById('dialog-layer');
     const previousFocus = document.activeElement;
+    const previousRange = savedSelection();
     let done = false;
     const close = (value) => {
       if (done) return;
@@ -80,6 +81,7 @@ export function dialog(title, content, buttons = [{ label: t('OK'), value: true,
       box.remove();
       if (!layer.children.length) layer.hidden = true;
       if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+      restoreSelection(previousRange);
       resolve(value);
     };
     const footer = el('div', { class: 'dialog-buttons' },
@@ -113,6 +115,22 @@ export function dialog(title, content, buttons = [{ label: t('OK'), value: true,
     if (first) setTimeout(() => first.focus(), 0);
     if (options.onOpen) options.onOpen(close, box);
   });
+}
+
+// The selection of the page (in the text) before a dialog or menu takes the focus, and back.
+function savedSelection() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return null;
+  const r = sel.getRangeAt(0);
+  const host = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+  return host?.isContentEditable ? r.cloneRange() : null;
+}
+
+function restoreSelection(range) {
+  if (!range || !range.startContainer.isConnected || !range.endContainer.isConnected) return;
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 
 export function okCancel() {
@@ -166,6 +184,7 @@ export function toast(text) {
 // A small popup menu below an anchor element. items: [{label, icon, run, checked, separator}]
 export function popupMenu(anchor, items) {
   closePopup();
+  const previousRange = savedSelection();
   const menu = el('div', { class: 'popup-menu', role: 'menu' });
   for (const item of items) {
     if (item.separator) {
@@ -181,9 +200,11 @@ export function popupMenu(anchor, items) {
       disabled: item.enabled === false,
       onclick: () => {
         closePopup();
+        restoreSelection(previousRange);
         item.run();
       },
-    }, item.icon ? icon(item.icon, 16) : el('span', { class: 'popup-icon-space' }),
+    }, item.icon ? icon(item.icon, 16) : item.swatch ? el('span', { class: 'popup-swatch', style: `background:${item.swatch}` })
+      : el('span', { class: 'popup-icon-space' }),
     el('span', { class: 'popup-label', style: item.style }, item.label));
     menu.append(row);
   }

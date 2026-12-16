@@ -45,7 +45,8 @@ export class Editor extends EventTarget {
     root.addEventListener('drop', (e) => this.onDrop(e));
     root.addEventListener('click', (e) => this.onClick(e));
     document.addEventListener('selectionchange', () => {
-      if (this.hasFocusInside()) {
+      // a dialog or menu with the focus keeps the last selection of the text (to be formatted)
+      if (this.hasFocusInside() && this.focusInArea()) {
         this.lastRange = this.range()?.cloneRange() || this.lastRange;
         this.dispatchEvent(new Event('selection'));
       } else if (this.currentArea()) {
@@ -108,6 +109,13 @@ export class Editor extends EventTarget {
     const r = sel.getRangeAt(0);
     const area = this.areaOf(r.commonAncestorContainer);
     return area ? r : null;
+  }
+
+  // True if the keyboard focus is in the text or one of the areas (not in a dialog or field).
+  focusInArea() {
+    const active = document.activeElement;
+    if (!active || active === document.body) return true;
+    return !!this.areaOf(active);
   }
 
   // Puts the focus back into the text, at the last known position.

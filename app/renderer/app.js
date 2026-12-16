@@ -972,13 +972,18 @@ async function chooseTextColor() {
   if (color) editor.setInlineStyle('color', color);
 }
 
+// The highlight colours of Word, with their names.
+const highlights = () => [
+  ['#ffff00', t('Yellow')], ['#00ff00', t('Bright green')], ['#00ffff', t('Turquoise')], ['#ff00ff', t('Pink')],
+  ['#0000ff', t('Blue')], ['#ff0000', t('Red')], ['#000080', t('Dark blue')], ['#008080', t('Teal')],
+  ['#008000', t('Green')], ['#800080', t('Violet')], ['#800000', t('Dark red')], ['#808000', t('Dark yellow')],
+  ['#808080', t('Gray 50%')], ['#c0c0c0', t('Gray 25%')], ['#000000', t('Black')],
+];
+
 async function chooseHighlight() {
-  const items = [['#ffff00', 'Gelb'], ['#00ff00', 'Grün'], ['#00ffff', 'Türkis'], ['#ff00ff', 'Pink'], ['#ffc000', 'Orange']]
-    .map(([color]) => ({
-      label: ' ', style: { background: color, display: 'inline-block', width: '60px' },
-      run: () => editor.setInlineStyle('background-color', color),
-    }));
-  items.push({ label: t('None'), run: () => editor.setInlineStyle('background-color', 'transparent') });
+  const items = highlights().map(([color, name]) => ({ label: name, swatch: color, run: () => editor.setInlineStyle('background-color', color) }));
+  items.push({ separator: true });
+  items.push({ label: t('No color'), run: () => editor.setInlineStyle('background-color', 'transparent') });
   const anchor = document.querySelector('.rb-button[aria-label="' + CSS.escape(commands.highlight.label) + '"]') || document.body;
   popupMenu(anchor, items);
 }
@@ -1014,22 +1019,27 @@ async function openFontDialog() {
   };
   const r = await fontDialog(current, fonts);
   if (!r) return;
-  // One undo step for all properties: apply them inside one edit.
-  const props = {
+  // Only the properties that were changed in the dialog are applied.
+  const before = fontProps(current);
+  for (const [p, v] of Object.entries(fontProps(r))) {
+    if (v !== '' && v !== before[p]) editor.setInlineStyle(p, v);
+  }
+}
+
+// The CSS properties of the values of the font dialog.
+function fontProps(r) {
+  return {
     'font-family': r.family ? quoteFamily(r.family) : '', 'font-size': `${r.size}pt`,
     'font-weight': r.bold ? 'bold' : 'normal', 'font-style': r.italic ? 'italic' : 'normal',
     'text-decoration-line': [r.underline !== 'none' ? 'underline' : '', r.strike ? 'line-through' : '', r.overline ? 'overline' : ''].filter(Boolean).join(' ') || 'none',
     'text-decoration-style': r.underline !== 'none' ? r.underline : '',
-    'text-decoration-color': r.underline !== 'none' ? r.underlineColor : '',
-    color: r.color, 'font-variant': r.caps === 'small-caps' ? 'small-caps' : 'normal',
+    'text-decoration-color': r.underline !== 'none' ? r.underlineColor || '' : '',
+    color: r.color || '', 'font-variant': r.caps === 'small-caps' ? 'small-caps' : 'normal',
     'text-transform': ['uppercase', 'lowercase', 'capitalize'].includes(r.caps) ? r.caps : 'none',
     'vertical-align': r.position, 'letter-spacing': r.spacing ? `${r.spacing / 100}em` : 'normal',
     'font-stretch': `${r.scale}%`, 'font-kerning': r.kerning ? 'auto' : 'none',
     'font-feature-settings': r.features || 'normal',
   };
-  for (const [p, v] of Object.entries(props)) {
-    if (v !== '' && v !== current[p]) editor.setInlineStyle(p, v);
-  }
 }
 
 function codeCommand(name) {
